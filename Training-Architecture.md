@@ -1,0 +1,195 @@
+# Training Architecture
+
+Scope v2.1 §5.1–5.4, §5.7. Implemented in `training/orchestrator.py`.
+
+The orchestrator is deliberately backend-agnostic: it computes the schedule and calls a `runner` callable. That keeps the dependency graph testable without Kubernetes, Slurm or a GPU.
+
+---
+
+## Execution modes
+
+### Sequential
+
+**Use case:** single-GPU environments, debugging, ablation studies, initial development.
+
+Order: **LSTM → CNN → Transformer → GNN → PINN → latents → Diffusion → Fusion**
+
+Cheap models first, so failures surface early. Lower peak GPU memory, easier debugging, deterministic failure isolation. Full cycle takes roughly 6–10× parallel mode.
+
+> v2's stated sequential order **omitted the fusion model entirely**. It is included here, and `test_sequential_schedule_includes_fusion` guards against the omission returning.
+
+### Parallel
+
+**Use case:** production retraining, pre-season refreshes, hyperparameter sweeps.
+
+```mermaid
+flowchart LR
+    subgraph W0[Wave 0 — Group 1, concurrent]
+        L[LSTM] & C[CNN] & T[Transformer] & G[GNN] & P[PINN]
+    end
+    subgraph W1[Wave 1]
+        LAT[Latent generation]
+    end
+    subgraph W2[Wave 2 — concurrent]
+        D[Diffusion<br/>Group 2] & F[Fusion<br/>Group 3]
+    end
+    W0 --> W1 --> W2
+```
+
+Requires a minimum of 5 GPU workers for Group 1, or Kubernetes GPU scheduling. Full cycle completes in roughly 1.5× the longest single model.
+
+```python
+from aeolus.training.orchestrator import Mode, build_schedule, validate_schedule
+schedule = build_schedule(Mode.PARALLEL)
+validate_schedule(schedule)   # every dependency resolves in an earlier wave
+schedule.peak_gpus            # 5
+schedule.total_hours_high     # worst-case wall clock
+```
+
+---
+
+## Latent generation is an explicit wave
+
+§5.7. MERIDIAN's diffusion model and the fusion layer do not train on raw data. They train on **latents extracted from specific Group 1 checkpoints**.
+
+```
+Group 1 completion ──┬──► Latent encoder ──► Diffusion training dataset (Zarr)
+                     │    (extracts latent vectors from
+                     │     LSTM/Transformer/GNN/CNN/PINN
+                     │     best checkpoints)
+                     │
+                     └──► Fusion training dataset
+                          (all model predictions +
+                           observed outcomes)
+```
+
+The stage:
+
+- runs after all Group 1 models finish (parallel) or after PINN completes (sequential)
+- loads the best checkpoint from each Group 1 model's MLflow production/staging artifact
+- generates latents for the full train/val/test splits
+- stores a versioned Zarr dataset in the processed lake
+- triggers Group 2 and Group 3
+
+v2 left this implicit. It takes real time and GPU — 1.5–3 hours, 24 GB — and is scheduled as its own wave.
+
+---
+
+## Resource profiles
+
+### Sequential
+
+| Model | GPU memory | Time | Queue |
+|---|---|---|---|
+| LSTM | 8 GB | 4–6 h | 1 |
+| CNN | 16 GB | 8–12 h | 2 |
+| Transformer | 40 GB | 18–24 h | 3 |
+| GNN | 24 GB | 12–16 h | 4 |
+| PINN | 16 GB | 6–10 h | 5 |
+| Diffusion | 48 GB | 24–36 h | 6 (after latents) |
+| **Total** | — | **~72–104 h** | — |
+
+### Parallel
+
+| Group | Models | GPUs | Memory each | Runtime |
+|---|---|---|---|---|
+| Group 1 | LSTM, CNN, Transformer, GNN, PINN | 5 | 8–40 GB | 18–24 h (longest = Transformer) |
+| Group 2 | Diffusion | 1–2 | 48 GB | 24–36 h |
+| Group 3 | Fusion | 1 | 8 GB | 2–4 h |
+| **Total** | — | **6–7 GPUs** | — | **~42–60 h** |
+
+`test_parallel_cycle_fits_the_appendix_b_target` asserts the parallel worst case stays within the 72-hour production threshold.
+
+### Scheduling notes
+
+- **Kubernetes:** GPU device plugin plus node affinity — pin Transformer and Diffusion to A100 nodes, LSTM and Fusion to RTX 4090 / A40.
+- **Slurm:** Group 1 as a job array (`sbatch --array=0-4`), Group 2 with `--dependency=afterok:<group1_jobid>`.
+- **Docker Compose:** `deploy.resources.reservations.devices` per service, `depends_on` for Group 2 sequencing.
+
+> HPA scales pods, not nodes. If the cluster is fixed-size, autoscaling a training job accomplishes nothing — cluster autoscaling or a queue is what actually adds capacity.
+
+---
+
+## Per-model pipeline stages
+
+§5.3. Identical in both execution modes.
+
+| Stage | Action |
+|---|---|
+| 1. Environment provisioning | Docker image pulled (CUDA 12.x, PyTorch); GPU allocated via Kubernetes / Slurm / Compose |
+| 2. Data loading | DVC-versioned dataset materialised; splits verified for leakage |
+| 3. Model initialisation | Architecture built from config; warm-start from prior checkpoint where applicable |
+| 4. Training loop | **Stage A then Stage B** per [Train/Serve Consistency](Train-Serve-Consistency); per-epoch metrics to MLflow |
+| 5. Evaluation | Validation metrics on **operational-flavor** inputs |
+| 6. Registration | Promotion gates — see below |
+
+---
+
+## Failure isolation
+
+A Group 1 failure does not stop its siblings (§10.1: "one model fails, others continue"), but it **does** skip everything downstream. Latent generation against an incomplete checkpoint set would produce a diffusion model trained on a set that will never be pinned.
+
+```python
+result = run_schedule(schedule, runner)
+result.succeeded   # ['lstm', 'transformer', ...]
+result.failed      # ['gnn']
+result.skipped     # ['latents', 'diffusion', 'fusion']
+```
+
+`latent_signature` is recorded only on a clean run — `test_latent_signature_is_recorded_only_on_a_clean_run`.
+
+---
+
+## Promotion gates
+
+§5.3 Stage 6, revised. Implemented in `training/promotion.py`. Two changes from v2, both about not lying to ourselves.
+
+### Promotion is decided on validation, never on test
+
+v2 promoted on **test** metrics. Selecting repeatedly against a held-out set converts it into a validation set, and the "unbiased evaluation vs NHC consensus" it was reserved for stops being unbiased.
+
+```python
+evaluate_promotion("lstm", run, val_metrics)
+# PromotionError if val_metrics.split != "val"
+```
+
+The test set is touched on an explicit budget:
+
+```python
+budget = TestSetBudget(max_evaluations_per_season=4)
+budget.spend("lstm", "pre-season verification vs 2025 storms")
+# PromotionError when exhausted, or when justification is blank
+```
+
+Every look spends a little of the test set's power to say anything unbiased. Metering and logging them is what makes the reservation worth anything.
+
+### Metrics must come from the operational flavor
+
+A candidate evaluated on ERA5 inputs is not evidence about production behaviour.
+
+### Gates
+
+| Gate | Requirement |
+|---|---|
+| **Staging** | Candidate beats the incumbent on `track_error_48h_nm` |
+| **Production** | Staging, **plus** every threshold passes, **plus** a manual gate |
+
+The manual gate is on by default (`require_manual_gate=True`). An automated pipeline that can put a model in front of an emergency manager without anyone looking at it is a hazard, not a feature.
+
+Thresholds are in [Verification Metrics](Verification-Metrics).
+
+---
+
+## Hyperparameter optimisation
+
+§5.6.
+
+- **Framework:** Optuna integrated with MLflow
+- **Pruning:** median pruning on validation loss after 10 epochs
+- **Sequential:** one Optuna study, one trial at a time
+- **Parallel:** distributed Optuna with Redis/JournalStorage; each trial an independent MLflow run
+- **Best trial:** automatically registered as the candidate for that architecture
+
+---
+
+Related: [Retraining Triggers](Retraining-Triggers) · [Model Registry](Model-Registry) · [Experiment Tracking](Experiment-Tracking)

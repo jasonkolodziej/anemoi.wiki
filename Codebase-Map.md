@@ -1,0 +1,112 @@
+# Codebase Map
+
+Reference implementation `aeolus-meridian` v2.1.0. Roughly 7,400 lines across source and tests. `src` layout, package `aeolus`.
+
+```
+src/aeolus/
+├── __init__.py           version, Flavor, Role, cycle_label, select_nwp_cycle
+├── time_utils.py         synoptic arithmetic; the t−6 NWP selection rule
+├── geo.py                great-circle distance, bearings, cross/along-track
+├── cli.py                schedule / sources / cycle / splits
+├── data/
+│   ├── sources.py        source registry with latency + role; operational guard
+│   ├── besttrack.py      working vs final tracks; Stage B noise emulator
+│   ├── availability.py   what has actually published at cycle time t
+│   ├── features.py       one code path per flavor; flavor guards
+│   ├── splits.py         storm-wise + chronological splits, leakage checks
+│   └── synthetic.py      stand-in data generator with a deliberate GDAS bias
+├── models/
+│   ├── base.py           lazy require_torch(), ModelSpec, DEFAULT_LEADS
+│   ├── lstm.py cnn.py transformer.py gnn.py pinn.py
+│   ├── diffusion.py      MERIDIAN, cosine schedule, sample()
+│   └── fusion.py         context-conditioned consensus with a weight floor
+├── training/
+│   ├── curriculum.py     Stage A/B; assert_deployable
+│   ├── promotion.py      validation-only gates; TestSetBudget
+│   ├── orchestrator.py   sequential/parallel wave scheduling
+│   └── triggers.py       retrain triggers + derived-model cascade
+├── tracking/
+│   ├── tags.py           run tags incl. input_flavor, nwp_cycle_lag
+│   └── registry.py       MLflow-optional registry; model-set pinning
+├── inference/
+│   ├── scheduler.py      cycle timeline, vitals gating, load shedding
+│   ├── cycle.py          execution with degraded modes
+│   └── postprocess.py    cone, intensity PDF, landfall, RI
+├── monitoring/
+│   ├── skew.py           ERA5T paired-input audit
+│   └── drift.py          feature and validation-loss drift
+└── metrics/
+    ├── track.py          verification, beat rate, Diebold–Mariano
+    └── probabilistic.py  CRPS, Brier, spread-skill, rank histogram
+```
+
+Also at the repo root: `configs/` (three YAML files, see [Configuration Reference](Configuration-Reference)), `tests/` (19 files, see [Testing](Testing)), `docs/`, `README.md`, `PLAN.md`.
+
+---
+
+## Key types
+
+| Type | Module | Purpose |
+|---|---|---|
+| `Role`, `Flavor` | `data.sources` | What a source may be used for; which input distribution |
+| `DataSource` | `data.sources` | Registry entry with latency and role |
+| `Fix`, `Track`, `TrackQuality` | `data.besttrack` | Storm fixes; working/final/emulated/estimated |
+| `WorkingTrackNoise` | `data.besttrack` | Measured working-vs-final error, for the emulator |
+| `AvailabilityOracle` (protocol) | `data.availability` | "Has X, valid at V, published by N?" |
+| `LatencyOracle` | `data.availability` | Default implementation with override and outage injection |
+| `CycleInputs`, `InputStatus` | `data.availability` | Resolved input set; required/optional/opportunistic |
+| `GriddedFields`, `FeatureSet` | `data.features` | Flavor-tagged fields and derived scalars |
+| `Normalizer` | `data.features` | Flavor-locked standardisation |
+| `Split`, `SplitAssignment` | `data.splits` | Storm-wise split membership |
+| `ModelSpec` | `models.base` | Architecture-independent I/O contract |
+| `StageSpec`, `Curriculum`, `CurriculumRun` | `training.curriculum` | Two-stage training |
+| `MetricSet`, `Threshold`, `TestSetBudget` | `training.promotion` | Promotion gating |
+| `Mode`, `Task`, `Wave`, `Schedule` | `training.orchestrator` | Wave scheduling |
+| `RetrainJob`, `Reason`, `SeasonState` | `training.triggers` | Trigger output |
+| `RunTags` | `tracking.tags` | Validated MLflow tags |
+| `ModelRegistry`, `ModelVersion`, `Stage` | `tracking.registry` | Versioning and pinning |
+| `StageBudget`, `CyclePlan`, `ScheduledStage` | `inference.scheduler` | Cycle timeline |
+| `DeterministicForecast`, `CycleOutput` | `inference.cycle` | AEOLUS output and payload |
+| `EnsembleMember`, `ConeSegment`, `ForecastProducts` | `inference.postprocess` | MERIDIAN products |
+| `SkewSample`, `SkewMonitor`, `SkewReport` | `monitoring.skew` | Paired audit |
+| `ReferenceDistribution`, `DriftReport` | `monitoring.drift` | Drift detection |
+| `VerificationPair`, `LeadTimeStats` | `metrics.track` | Scoring |
+| `SpreadSkill` | `metrics.probabilistic` | Calibration diagnostic |
+
+---
+
+## Exceptions
+
+Every one names the section it enforces, so a stack trace points at the policy.
+
+| Exception | Module | Raised when |
+|---|---|---|
+| `NWPUnavailableError` | `time_utils` | No NWP cycle within the staleness budget |
+| `OperationalUseError` | `data.sources` | A non-operational source was requested in the cycle |
+| `FlavorMismatchError` | `data.features` | ERA5-derived features reached the operational path |
+| `LeakageError` | `data.splits` | A storm spans splits, or ordering is violated |
+| `CurriculumError` | `training.curriculum` | Curriculum misconfigured or incomplete |
+| `PromotionError` | `training.promotion` | Wrong split, wrong flavor, or budget exhausted |
+| `OrchestrationError` | `training.orchestrator` | Unknown model, or a dependency does not resolve |
+| `RegistryError` | `tracking.registry` | Bad flavor, missing signature, or incoherent pin |
+| `CycleAbandoned` | `inference.scheduler` | A required input never arrived |
+| `CycleError` | `inference.cycle` | Guardrail violated during execution |
+| `DriftError` | `monitoring.drift` | Wrong reference flavor, or too few samples |
+
+---
+
+## Import cost
+
+`import aeolus` pulls in numpy and pyyaml only. `models/__init__.py` uses lazy `__getattr__`, so torch is imported only when you actually call a builder:
+
+```python
+import aeolus                       # no torch
+from aeolus.models import build_lstm  # still no torch — resolved lazily
+model, spec = build_lstm()            # torch imported here
+```
+
+`require_torch()` raises a message naming the fix: `uv sync --extra torch`.
+
+---
+
+Related: [Getting Started](Getting-Started) · [Testing](Testing) · [Configuration Reference](Configuration-Reference)

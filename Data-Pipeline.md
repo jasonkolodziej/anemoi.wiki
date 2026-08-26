@@ -1,0 +1,131 @@
+# Data Pipeline
+
+Scope v2.1 §4.2–4.5.
+
+---
+
+## Ingestion
+
+```mermaid
+flowchart TD
+    ORCH[Ingestion orchestrator<br/>Airflow / Prefect / Dagster]
+    ORCH --> A[NHC ATCF]
+    ORCH --> B[Copernicus CDS]
+    ORCH --> C[NOAA NOMADS]
+    ORCH --> D[AWS Open Data]
+    ORCH --> E[NDBC]
+    A --> LAKE
+    B --> LAKE
+    C --> LAKE
+    D --> LAKE
+    E --> LAKE
+    LAKE[Raw data lake<br/>Cloudflare R2 / local ZFS NAS]
+    LAKE --> QC[Data quality gate<br/>Great Expectations / Pandera]
+    QC --> PROC[Processed data lake<br/>Zarr / Parquet]
+```
+
+**Rules**
+
+- **Event-driven.** Best-track updates trigger immediate pipeline runs during active storms.
+- **Scheduled.** Reanalysis and imagery on 6-hourly and daily cadences.
+- **Backfill-aware.** Historical reanalysis requests batched to respect CDS rate limits (4 concurrent jobs).
+- **Checksum validation.** Every file MD5-verified against provider metadata before lake storage.
+
+---
+
+## Preprocessing
+
+### Stage 1 — standardisation
+
+- GRIB / NetCDF → chunked, compressed **Zarr** for cloud-optimised access
+- All time series resampled to 6-hourly UTC synoptic times (00/06/12/18Z)
+- All gridded products unified to a common 0.25° lat-lon grid or native icosahedral mesh
+- Units normalised: wind kt → m/s, pressure mb → Pa, distance nmi → km
+
+### Stage 2 — storm-centric extraction
+
+- 20°×20° bounding box centred on each storm at each synoptic time
+- Environmental sampling within a 500 km radius: 200–850 mb shear, SST, OHC, mid-level moisture, steering flow
+- Sliding 24 h / 48 h / 72 h track history windows for LSTM sequences
+
+`Track.window_ending(ts, length)` returns `None` rather than padding when history is short. A partially-observed storm is a different regime and should be handled explicitly, not silently zero-filled.
+
+### Stage 3 — feature engineering
+
+Implemented in `data/features.py`. Ten derived scalars per storm-time:
+
+| Feature | Notes |
+|---|---|
+| `shear_magnitude_kt`, `shear_direction_deg` | 200–850 mb deep-layer shear |
+| `steering_u_kt`, `steering_v_kt` | Mass-weighted 850/200 mb deep-layer mean |
+| `sst_c`, `ohc_kj_cm2` | Area means over the storm-relative box |
+| `rh700_pct` | Mid-level moisture |
+| `vorticity850_1e5s` | Centred-difference relative vorticity |
+| `potential_intensity_kt` | **Proxy** — see below |
+| `ivt_kg_ms` | Integrated vapour transport |
+
+> **Two documented approximations.** `potential_intensity()` is an SST/OHC/shear regression standing in for the full Emanuel (1995) algorithm, which needs a complete thermodynamic sounding. `deep_layer_shear()` uses a centred box mean rather than the operational 200–800 km annular ring. Both keep the interface the real implementation will use; swapping them out is a single-function change.
+
+Also computed: climatology baselines per storm position and month, and storm-centred anomalies from monthly climatology.
+
+**The critical property:** the *same function* computes both ERA5 and GDAS flavors. If shear were computed one way for pretraining and another for production, Stage B would be correcting for a code difference as well as a data difference, and neither would be diagnosable. Every `FeatureSet` carries its `Flavor` and `assert_flavor()` is called at every boundary where a mismatch would be silent. See [Train/Serve Consistency](Train-Serve-Consistency).
+
+### Stage 4 — dataset construction
+
+| Dataset | Shape |
+|---|---|
+| LSTM | Tabular sequences (storm_id, time, lat, lon, wind, pressure, + derived) |
+| Transformer | Gridded fields (MSLP, Z500, U/V 200/850, T700, RH700) as tokenised patches |
+| GNN | Node features, edge features (geodesic distance, pressure gradient), adjacency |
+| CNN | Multi-channel imagery stacks (IR, WV, VIS, SST, rain rate), 512² or 1024² |
+| Diffusion | Latent vectors from trained deterministic models + observed outcome distributions |
+| PINN | Residual fields enforcing ∇·V ≈ 0, geostrophic balance, mass continuity |
+
+---
+
+## Splits
+
+Scope v2.1 §4.4. Implemented in `data/splits.py`.
+
+| Split | Seasons | Purpose |
+|---|---|---|
+| Training | 1980–2019 | Parameter learning |
+| Validation | 2020–2022 | Hyperparameter tuning, early stopping, **promotion decisions** |
+| Test | 2023–2025 | Unbiased evaluation vs NHC consensus. **Metered** |
+| Operational | 2026+ | Live inference, never training |
+
+Two properties are enforced mechanically because both were ambiguous in v2:
+
+1. **Storm-wise disjointness.** No storm contributes fixes to more than one split. Splitting on individual synoptic times would let a model see a storm's 24 h fix in training and its 36 h fix in test — leakage of nearly the entire signal. A storm straddling a year boundary is assigned by the season of its *first* fix so it lands wholly in one split.
+
+2. **Temporal ordering.** Split boundaries are also chronological, so the test set is strictly in the future of the training set.
+
+> v2's text described the split as "storm-wise, not time-wise" while defining it by year ranges. It is in fact **both**, and both properties are worth keeping — so `assert_no_leakage()` asserts both rather than leaving it to be argued about.
+
+```python
+from aeolus.data.splits import assign_splits, assert_no_leakage
+assignment = assign_splits(tracks)
+assert_no_leakage(assignment, tracks)   # raises LeakageError
+```
+
+---
+
+## Versioning
+
+- **DVC** tracks every preprocessing run, feature-engineering script version and raw data snapshot
+- Each training run references a DVC commit hash
+- MLflow experiments link to DVC versions via the `dvc_version` tag — see [Experiment Tracking](Experiment-Tracking)
+
+---
+
+## Synthetic stand-in
+
+`data/synthetic.py` generates archives with the same shape and statistics as the real feeds, so the whole pipeline is testable offline. Storms follow a plausible recurving climatology with realistic intensity behaviour. It is a stand-in for the ingestion layer, not a simulation of the atmosphere.
+
+Generated tracks are `FINAL` quality, matching HURDAT2's nature as post-season reanalysis.
+
+The generator applies a deliberate **GDAS-vs-ERA5 offset** (`GDAS_BIAS`: wind +1.5 kt, RH −2%, SST −0.15 °C, noise ×1.6). Without it the skew audit would always report zero and the fine-tuning stage would look pointless. The specific values are not a claim about the real offset between those analysis systems.
+
+---
+
+Related: [Data Sources](Data-Sources) · [Train/Serve Consistency](Train-Serve-Consistency) · [Storage and Versioning](Storage-and-Versioning)

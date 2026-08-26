@@ -1,0 +1,109 @@
+# Operations Runbook
+
+Scope v2.1 §8, §10.2–10.3.
+
+---
+
+## Seasonal calendar
+
+| Period | Activity |
+|---|---|
+| **January–April** | Off-season. Full retraining on the complete historical dataset. Architecture experiments. Hyperparameter sweeps. |
+| **May** | Pre-season. Deploy production models. Load-test the inference pipeline. Validate against the 2025 test storms — **spend a test-set budget entry**. |
+| **June–November** | Active season. Real-time inference every 6 hours. Weekly incremental retraining on new storms. Performance monitoring. |
+| **December** | Post-season. Archive season data. Retrospective analysis. Identify failure modes. Plan architecture improvements. |
+
+> **Test-set discipline.** §8.1's pre-season validation against held-out storms is a legitimate use, but it is not free. Route it through `TestSetBudget.spend()` with a written justification so the number of looks is recorded. See [Training Architecture](Training-Architecture).
+
+---
+
+## Daily schedule
+
+Every cycle is gated on its working fix and delivers **at least 30 minutes before** the corresponding NHC advisory.
+
+| Time (UTC) | Activity |
+|---|---|
+| ~00:45–01:00 | 00Z working fix received; 00Z cycle runs using **18Z NWP valid 00Z** |
+| ~01:45–02:30 | **00Z AEOLUS + MERIDIAN products out** (before the 03Z advisory) |
+| ~03:45 | 00Z GDAS/GFS lands → staged for the 06Z cycle |
+| ~06:45–07:00 | 06Z cycle runs using **00Z NWP valid 06Z** |
+| ~07:45–08:30 | **06Z products out** (before the 09Z advisory) |
+| ~09:45 | 06Z GDAS/GFS lands → staged for 12Z |
+| ~12:45–13:00 | 12Z cycle runs |
+| ~13:45–14:30 | **12Z products out** (before the 15Z advisory) |
+| ~15:45 | 12Z GDAS/GFS lands → staged for 18Z |
+| ~18:45–19:00 | 18Z cycle runs |
+| ~19:45–20:30 | **18Z products out** (before the 21Z advisory) |
+| 21:00 | Daily performance report generated (vs NHC, ECMWF) |
+| 23:00 | Automated drift check + skew audit on validation metrics |
+
+Note the staging pattern: each NWP cycle lands mid-way through the *following* forecast cycle's gap and is staged for the one after. That is why prefetch at `t+0:00` has something to work with.
+
+Inspect any day's real timeline:
+
+```bash
+uv run aeolus schedule 2026-08-06
+uv run aeolus schedule 2026-08-06 --worst-case
+```
+
+---
+
+## Alerting
+
+§8.3. PagerDuty / Slack on:
+
+- Inference pipeline failure
+- Track error > 200 nm at 48 h — catastrophic failure indicator
+- Data source outage > 2 hours
+- GPU node failure during training
+
+Add to these from the v2.1 monitoring layer:
+
+- Skew alert (rolling 14-day 48 h delta over threshold)
+- Feature drift alert
+- Any cycle delivering with `load_shed` or `vitals=estimated` more than occasionally — a persistent pattern means the vitals feed or the compute envelope needs attention, not the flag
+
+---
+
+## Human-in-the-loop
+
+§10.3.
+
+- **Storm analyst review.** For Category 3+ hurricanes, a human meteorologist reviews AEOLUS/MERIDIAN output before public dissemination.
+- **Failure mode logging.** Every significant forecast miss triggers a post-mortem document linked to the MLflow run, identifying whether the error was data, model or physics related.
+
+The post-mortem requirement is why [run tagging](Experiment-Tracking) is validated rather than optional — an untagged run cannot be found again when you need it most.
+
+---
+
+## Incident procedures
+
+### A production model is degrading in real time
+
+1. `reg.rollback("<model>")` — reverts to the most recent archived version. Survives a process restart.
+2. Confirm the active pin: `reg.active_pin()`.
+3. If the rollback breaks the latent signature (rolling back a Group 1 model with derived models pinned to it), re-pin a coherent set. See [Model Registry](Model-Registry).
+
+### Corrupted data detected
+
+1. DVC checkout the previous known-good dataset version.
+2. Retrain from the last clean checkpoint.
+3. Check whether any run tagged with the bad `dvc_version` reached staging or production.
+
+### Parallel training keeps failing on resource contention
+
+The orchestrator falls back to sequential mode automatically and alerts. Expect a ~6–10× longer cycle.
+
+### NOMADS has been down for hours
+
+- Under 12 h: cycles run on `t−12` with `nwp_stale=12h`. Degraded but functional.
+- Over 12 h: cycles abandon. Fall to LSTM + climatology mode with an explicit staleness flag.
+- ERA5-based skew-audit jobs are unaffected by NOMADS but should be paused if **CDS** is the outage instead.
+
+### The skew audit is alerting
+
+Trigger a **Stage B re-fine-tune only** for the affected model — the pretrained representation is still valid. The cascade to diffusion and fusion applies automatically. See [Retraining Triggers](Retraining-Triggers).
+
+---
+
+Related: [Inference Cycle](Inference-Cycle) · [Degraded Modes](Degraded-Modes) · [Monitoring](Monitoring) · [Model Registry](Model-Registry)

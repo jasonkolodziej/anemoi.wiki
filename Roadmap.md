@@ -1,0 +1,88 @@
+# Roadmap
+
+What is synthetic, what is unwired, and what is genuinely unresolved.
+
+---
+
+## 1. Replace the synthetic data layer
+
+The first production task. Interfaces to satisfy: `GriddedFields`, `Track`, `AvailabilityOracle`.
+
+| Component | Current | To productionise |
+|---|---|---|
+| Storm archive | Synthetic, seeded | Parse HURDAT2 into `Track`; keep `TrackQuality.FINAL` |
+| Working track | Emulated from final | Ingest real a-deck/b-deck/TC-Vitals; run `recalibrate_from_pairs` |
+| Gridded fields | Synthetic, dual-flavor | GRIB2 readers for GDAS/GFS and ERA5 → `GriddedFields` |
+| Satellite | Not implemented | GOES-18/19 storm-relative crops → CNN channel stack |
+| Potential intensity | SST/OHC/shear regression | Full Emanuel (1995) from thermodynamic soundings |
+| Deep-layer shear | Centred box mean | Operational 200–800 km annular sampling |
+| Cone radii | Placeholder table | Current-season NHC error percentiles |
+| Appendix B thresholds | Provisional | Re-baseline against the current NHC verification report |
+| Models | Untrained | Stage A on ERA5, Stage B on GDAS |
+
+`AvailabilityOracle` being a protocol means a **season replay harness** is a second implementation of that interface — a good early win, because it lets the whole timing layer be validated against real feed arrival times before any model is trained.
+
+---
+
+## 2. Wire load shedding through
+
+`CyclePlan.load_shed` is set and flagged, but `run_cycle` does not yet reduce the requested member count. Connecting it to the ensemble generator is a small change and **should happen before any live use** — otherwise the plan claims it will hold the advisory and the execution does not.
+
+---
+
+## 3. Recalibrate the working-track noise model
+
+`WorkingTrackNoise` defaults (15 nm, 5 kt, 3 mb) are documented placeholders from the scope. `recalibrate_from_pairs()` measures the real values from archived working/final pairs. Until that runs, Stage B is fine-tuning against a guess at the operational noise floor.
+
+---
+
+## 4. Open technical questions
+
+These have no clean fix. They need measurement.
+
+### Sample size
+
+Roughly 10–15k synoptic fixes exist across the full archive. For a 6-layer transformer and a diffusion model that is thin.
+
+Stage A pretraining on ERA5 helps. The honest mitigations are aggressive augmentation, storm-relative coordinates, and being **ready to conclude the transformer is not the right capacity for this dataset**. Worth measuring before committing GPU-months.
+
+### Ensemble dispersion at recurvature
+
+MERIDIAN conditioned on AEOLUS latents will tend to underdisperse precisely where the distribution is bimodal — a recurving storm that might go out to sea or might not.
+
+`build_diffusion(extra_conditioning_dim=...)` exists so raw fields or GEFS/EPS perturbations can be added to the conditioning vector. The **rank histogram and spread-skill ratio are how you find out whether that was enough**, and both should be tracked per-lead from the first backtest, not after deployment.
+
+### Absolute skill targets
+
+Appendix B's `<75 nm @ 48 h` may already trail current NHC official performance (~55–65 nm). The beat-rate gates carry the real claim because they measure against a live baseline. Re-baseline the absolute thresholds before anyone treats them as a bar.
+
+### Cluster autoscaling
+
+HPA scales pods, not nodes. On a fixed-size cluster, autoscaling a training job accomplishes nothing. Either cluster autoscaling or an explicit queue is needed for the parallel mode's 6–7 GPU peak.
+
+---
+
+## 5. Smaller items
+
+- **Config loader.** `configs/*.yaml` currently document the parameters; module constants carry them. A loader would remove the duplication — and should validate `vitals_timeout_minutes` against `derive_vitals_timeout()` rather than trusting the file.
+- **Cone radii into YAML.** `CLIMATOLOGICAL_CONE_NM` lives in `postprocess.py`; it is seasonal data and belongs in config.
+- **Per-storm aggregation for Diebold–Mariano.** The implementation uses a lag-0 variance estimate. Serially-correlated 6-hourly fixes should be aggregated to one case per storm before the test, or it is anti-conservative. The aggregation helper is not written.
+- **PyTorch Geometric.** The GNN uses `index_add_` scatter to avoid the dependency. Swapping in PyG is a local change if the mesh grows.
+- **Great Expectations gates.** Named in the scope, not implemented. The data quality gate between raw lake and processed lake is currently a gap.
+
+---
+
+## 6. Suggested sequence
+
+1. HURDAT2 + ATCF ingestion → real `Track` objects. Run `recalibrate_from_pairs`.
+2. GRIB2 readers for GDAS → real `GriddedFields`. Verify dual-flavor parity holds on real data.
+3. Season replay harness against the `AvailabilityOracle` protocol. Validate the timing layer on real arrival times.
+4. Wire load shedding through to the ensemble generator.
+5. Stage A pretrain on ERA5. Measure whether the transformer's capacity is justified before scaling up.
+6. Stage B fine-tune. Stand up the skew audit immediately — it is meaningless without both flavors running.
+7. Backtest with rank histograms and spread-skill per lead. Decide on `extra_conditioning_dim` from that evidence.
+8. Re-baseline Appendix B against the current NHC verification report.
+
+---
+
+Related: [Decision Log](Decision-Log) · [Configuration Reference](Configuration-Reference) · [Getting Started](Getting-Started)
