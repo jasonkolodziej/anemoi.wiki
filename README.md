@@ -1,6 +1,6 @@
 # AEOLUS / MERIDIAN — Wiki source
 
-These files are the source for the GitHub wiki of the `AEOLUS` repository. They document **Scope v2.1** and the reference implementation.
+These files are the source for the GitHub wiki of the `aeolus-meridian` repository. They document **Scope v2.1** and the reference implementation.
 
 `README.md` (this file) is **not** a wiki page — GitHub ignores it in wiki repos. It exists for whoever clones this to edit.
 
@@ -15,8 +15,8 @@ A GitHub wiki is a separate git repository at `<repo>.wiki.git`. It must be init
 #    This initialises the wiki repo. The placeholder page is overwritten below.
 
 # 2. Clone and populate.
-git clone https://github.com/jasonkolodziej/AEOLUS.wiki.git
-cd AEOLUS.wiki
+git clone https://github.com/jasonkolodziej/aeolus-meridian.wiki.git
+cd aeolus-meridian.wiki
 
 cp /path/to/these/files/*.md .
 
