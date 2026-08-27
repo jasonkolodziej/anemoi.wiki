@@ -8,15 +8,17 @@ Scope v2.1 Appendix A, extended with terms introduced by the implementation.
 
 | Term | Definition |
 |---|---|
-| **AEOLUS** | Deterministic hurricane forecast engine — track and intensity |
-| **MERIDIAN** | Probabilistic ensemble generator using diffusion models |
+| **AEOLUS** | Deterministic hurricane forecast engine — track and intensity - Named for the Greek god of the winds. |
+| **MERIDIAN** | Probabilistic ensemble generator using diffusion models - Named for the longitudinal lines that connect the world's weather observing networks. |
 | **Group 1** | The five independent deterministic models: LSTM, CNN, Transformer, GNN, PINN |
 | **Group 2** | Diffusion (MERIDIAN) — depends on Group 1 latents |
 | **Group 3** | Fusion consensus model — depends on Group 1 latents |
 | **Latent signature** | Deterministic hash of a Group 1 version set, e.g. `lstmv3-cnnv2-...`. Pinning refuses a set whose derived models disagree with it |
 | **Model set** | A coherent pinned collection of all seven models. Production runs a set, not individual models |
 
-## Data and organisations
+> **Analogy:** AEOLUS is the car. MERIDIAN is the engine.
+
+## Data and Organizations
 
 | Term | Definition |
 |---|---|
@@ -27,9 +29,9 @@ Scope v2.1 Appendix A, extended with terms introduced by the implementation.
 | **GFS** | NOAA Global Forecast System |
 | **GDAS** | Global Data Assimilation System — the analysis feeding GFS |
 | **GEFS / EPS** | Global Ensemble Forecast System / ECMWF Ensemble Prediction System |
-| **ERA5** | ECMWF reanalysis, 1940–present. ~5-day latency (ERA5T). **Pretraining only** |
+| **ERA5** | ECMWF reanalysis, 1940–present. ~5-day latency (ERA5T). **Pre-training only** |
 | **ERA5T** | Preliminary near-real-time ERA5. Enables the ~5-day skew audit |
-| **HURDAT2** | NHC's post-season reanalysed best-track database. **Labels only** |
+| **HURDAT2** | NHC's post-season re-analyzed best-track database. **Labels only** |
 | **ATCF** | Automated Tropical Cyclone Forecasting system — the operational file format |
 | **a-deck / b-deck** | ATCF forecast track file / working best-track file |
 | **TC-Vitals** | Near-real-time storm position and intensity bulletin. The cycle's **gating input** |
@@ -56,12 +58,12 @@ Scope v2.1 Appendix A, extended with terms introduced by the implementation.
 
 | Term | Definition |
 |---|---|
-| **Working best-track** | Near-real-time, noisy, quantised. **What models are served** |
-| **Final best-track** | Post-season reanalysed and smoothed. **Labels and verification only** |
+| **Working best-track** | Near-real-time, noisy, quantized. **What models are served** |
+| **Final best-track** | Post-season reanalyzed and smoothed. **Labels and verification only** |
 | **Flavor** | Which input distribution a feature or set of weights came from: `era5_pretrain` or `gdas_finetune` |
 | **Role** | What a source may be used for: `operational`, `pretrain_only`, `labels_only` |
 | **Opportunistic source** | Event- or orbit-driven feed absent from most cycles by nature. Absence does **not** flag |
-| **Emulated fix** | Working-quality fix synthesised from a final fix by adding measured error |
+| **Emulated fix** | Working-quality fix synthesized from a final fix by adding measured error |
 | **Estimated fix** | Fix extrapolated because the real one was late |
 | **Train/serve skew** | Divergence between the distribution a model was fitted on and the one it is served |
 
@@ -91,16 +93,16 @@ Scope v2.1 Appendix A, extended with terms introduced by the implementation.
 | **Brier score** | Mean squared error of probability forecasts for binary events |
 | **Spread–skill ratio** | Ensemble spread ÷ ensemble-mean RMSE. ~1.0 when calibrated |
 | **Underdispersion** | Spread–skill below 0.8. The ensemble is over-confident |
-| **Rank histogram** | Talagrand diagram. Flat = calibrated; U-shaped = underdispersed |
+| **Rank histogram** | Talagrand diagram. Flat = calibrated; U-shaped = under-dispersed |
 | **Diebold–Mariano** | Test for statistically significant difference in forecast accuracy |
 
 ## Architectures
 
 | Term | Definition |
 |---|---|
-| **PINN** | Physics-Informed Neural Network. Here, a zero-initialised residual corrector |
+| **PINN** | Physics-Informed Neural Network. Here, a zero-initialized residual corrector |
 | **GNN** | Graph Neural Network. Message passing over an irregular mesh |
-| **Diffusion model** | Generative model learning a distribution of futures by iterative denoising |
+| **Diffusion model** | Generative model learning a distribution of futures by iterative de-noising |
 | **Latent** | Pooled internal representation extracted from a trained model, used to condition MERIDIAN and fusion |
 | **Neural ODE** | Continuous-depth network parameterising a derivative |
 
@@ -110,9 +112,9 @@ Scope v2.1 Appendix A, extended with terms introduced by the implementation.
 |---|---|
 | **MLflow** | Experiment tracking and model registry |
 | **DVC** | Data Version Control — versions datasets alongside git |
-| **Zarr** | Chunked, compressed array format for cloud-optimised access |
+| **Zarr** | Chunked, compressed array format for cloud-optimized access |
 | **GRIB2** | WMO gridded binary format used by NWP centres |
-| **Optuna** | Hyperparameter optimisation framework |
+| **Optuna** | Hyperparameter optimization framework |
 | **Evidently** | Data drift detection |
 | **Great Expectations** | Data validation gates |
 | **R2** | Cloudflare object storage — the warm tier |
