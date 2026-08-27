@@ -105,6 +105,12 @@ Appendix B.
 | Training cycle (parallel) | < 60 h | < 72 h |
 | Training cycle (sequential) | < 120 h | < 144 h |
 
+### Track and intensity are not the same problem
+
+Appendix B treats them symmetrically — one table, same target/threshold structure for both. The literature says they are not symmetric: intensity forecast skill has improved slowly since such forecasts became routine, while track skill has improved markedly over the same period (Emanuel & Zhang 2016; DeMaria et al. 2014).
+
+That has a practical consequence for the gates. A beat rate against NHC on **track** is a claim about a rapidly-improving baseline; the same beat rate on **intensity** is a claim about a baseline that has moved much less, and is closer to an intrinsic predictability limit. They should not be read as equivalent achievements, and the intensity thresholds deserve their own derivation rather than inheriting the track table's structure. See [References](References).
+
 ### The absolute numbers do not survive contact with the verification record
 
 Lead times are measured from synoptic time `t` with `t−6` NWP as input. The absolute targets need re-deriving, and by more than the scope's note suggests.

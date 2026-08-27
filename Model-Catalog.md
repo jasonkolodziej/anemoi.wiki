@@ -92,6 +92,8 @@ Diffusion models learn the distribution of possible futures, not just a point es
 
 > **Known risk:** conditioning purely on the deterministic latent anchors the ensemble to the deterministic guess and tends toward **underdispersion**, exactly when it matters most (bimodal recurvature). `extra_conditioning_dim` exists so raw environmental fields or GEFS/EPS perturbations can be concatenated to the conditioning vector. The rank histogram and spread-skill ratio in [Verification Metrics](Verification-Metrics) are how you find out whether that was enough.
 
+> **On the sampling budget:** step count is traded against quality inside a 13-minute stage. If that binds, consistency distillation (Song et al. 2023) is a better answer than shedding ensemble members — one-step generation by default, multistep available when the schedule permits, distillable from an already-trained diffusion model. See [References](References) and [Roadmap](Roadmap).
+
 ---
 
 ## Group 3 — fusion
@@ -126,4 +128,4 @@ Latent generation was implicit in v2; it takes real time and GPU and is schedule
 
 ---
 
-Related: [Training Architecture](Training-Architecture) · [Model Registry](Model-Registry) · [Train/Serve Consistency](Train-Serve-Consistency)
+Related: [Training Architecture](Training-Architecture) · [Model Registry](Model-Registry) · [Train/Serve Consistency](Train-Serve-Consistency) · [References](References)

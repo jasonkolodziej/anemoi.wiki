@@ -34,7 +34,9 @@ The first production task. Interfaces to satisfy: `GriddedFields`, `Track`, `Ava
 
 `WorkingTrackNoise` defaults (15 nm, 5 kt, 3 mb) are documented placeholders from the scope. `recalibrate_from_pairs()` measures the real values from archived working/final pairs. Until that runs, Stage B is fine-tuning against a guess at the operational noise floor.
 
-The published estimates say the guess is optimistic. Torn & Snyder (2012) put satellite-only intensity uncertainty near 10–12 kt and pressure at 7–12 mb — roughly double the defaults. They also find the error is **intensity-dependent**, which the scalar-RMS emulator cannot express. Making `WorkingTrackNoise` a function of intensity is a small change and probably worth doing at the same time as recalibration. See [References](References).
+The published estimates say the guess is optimistic. Torn & Snyder (2012) put satellite-only intensity uncertainty near 10–12 kt and pressure at 7–12 mb — roughly double the defaults. They also find the error is **intensity-dependent**, which the scalar-RMS emulator cannot express. Making `WorkingTrackNoise` a function of intensity is a small change and probably worth doing at the same time as recalibration.
+
+> **This is a prerequisite, not a nicety.** Emanuel & Zhang (2016) find that intensity error growth over the first few days is dominated by **initial-intensity error** — precisely what the emulator perturbs, at precisely the leads the promotion gates score. An emulator wrong by a factor of two is misrepresenting the dominant error source. See [References](References).
 
 ---
 
@@ -54,6 +56,16 @@ MERIDIAN conditioned on AEOLUS latents will tend to underdisperse precisely wher
 
 `build_diffusion(extra_conditioning_dim=...)` exists so raw fields or GEFS/EPS perturbations can be added to the conditioning vector. The **rank histogram and spread-skill ratio are how you find out whether that was enough**, and both should be tracked per-lead from the first backtest, not after deployment.
 
+### Ocean feedback is not modelled at all
+
+`sst_ohc` is a daily product persisted from the previous day, and the feature set carries `sst_c` and `ohc_kj_cm2` as static area means. **A storm's own cold wake — the upwelling and mixing it induces, which then limits its own intensification — is nowhere in the system.** For intensity that is a first-order feedback, not a refinement.
+
+Recent work couples AI atmospheric models to ocean models specifically for this (Lai et al. 2025 driving UWIN-CM; FuXi-TC on a coupled ocean–atmosphere base). Neither approach is cheap, but the gap should be named rather than discovered during a backtest. Minimum viable version: make SST/OHC time-varying along the forecast track with a simple wake parameterisation, rather than frozen at t−1 day.
+
+### Inner-core moisture is not represented either
+
+Emanuel & Zhang (2017) find intensity error growth is at least as sensitive to inner-core moisture specification as to the wind field. `FEATURE_NAMES` has `rh700_pct` as an area mean over the storm-relative box — an environmental quantity, not an inner-core one. Adding an inner-core moisture feature is cheap relative to its likely value.
+
 ### Absolute skill targets
 
 Appendix B's `<75 nm @ 48 h` may already trail current NHC official performance (~55–65 nm). The beat-rate gates carry the real claim because they measure against a live baseline. Re-baseline the absolute thresholds before anyone treats them as a bar.
@@ -63,6 +75,14 @@ Appendix B's `<75 nm @ 48 h` may already trail current NHC official performance 
 HPA scales pods, not nodes. On a fixed-size cluster, autoscaling a training job accomplishes nothing. Either cluster autoscaling or an explicit queue is needed for the parallel mode's 6–7 GPU peak.
 
 ---
+
+### Consistency distillation for the diffusion budget
+
+The 13-minute MERIDIAN stage budget is what forces [load shedding](Inference-Cycle), and shedding members is a blunt response — it trades tail resolution for punctuality with no middle setting.
+
+Consistency models (Song et al. 2023) support one-step generation by design while still allowing multistep sampling to trade compute for quality, and can be **distilled from an already-trained diffusion model**. That gives a graded response to time pressure instead of a binary drop, and it is not an up-front architectural commitment: train MERIDIAN as a diffusion model, distil for the operational path if and when the budget binds. SWIFT (Stock et al. 2025) is prior art for weather specifically.
+
+This should be evaluated before the load-shedding path is relied on in production.
 
 ### Elliptical cone segments
 

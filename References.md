@@ -85,6 +85,11 @@ The four papers that constitute the prior art for this system's architecture cho
 **Pathak, J., and Coauthors, 2022:** FourCastNet: A global data-driven high-resolution weather model using adaptive Fourier neural operators.
 [arXiv:2202.11214](https://arxiv.org/abs/2202.11214)
 
+**Kurth, T., S. Subramanian, P. Harrington, J. Pathak, M. Mardani, D. Hall, A. Miele, K. Kashinath, and A. Anandkumar, 2023:** FourCastNet: Accelerating global high-resolution weather forecasting using adaptive Fourier neural operators. *Proceedings of the Platform for Advanced Scientific Computing Conference (PASC '23)*, ACM, 1–11.
+[doi:10.1145/3592979.3593412](https://doi.org/10.1145/3592979.3593412)
+
+These are two distinct papers, not two versions of one. Pathak (2022) is the model; **Kurth (2023) is the peer-reviewed PASC paper on training and scaling it** — the one to cite when the question is engineering rather than architecture. Given that [Training Architecture](Training-Architecture) budgets 6–7 GPUs and 42–60 hours for a parallel cycle, Kurth is the more directly useful of the two.
+
 **Bi, K., L. Xie, H. Zhang, X. Chen, X. Gu, and Q. Tian, 2023:** Accurate medium-range global weather forecasting with 3D neural networks. *Nature*, **619**(7970), 533–538.
 [doi:10.1038/s41586-023-06185-3](https://doi.org/10.1038/s41586-023-06185-3)
 
@@ -103,6 +108,28 @@ GenCast. **[precedent] The closest published analogue to MERIDIAN** — a condit
 **It is also independent validation of the entire §4.6 train/serve policy.** GenCast was trained on ERA5, and <cite index="53-1">has since been fine-tuned on operationally available HRES-fc0 data as part of Google's WeatherNext family of operational models</cite> — the released repository <cite index="56-1">provides download links for both ERA5 and operational versions of the model weights</cite>.
 
 That is exactly the Stage A / Stage B structure, arrived at independently by a team shipping an operational system. Pretrain on reanalysis for volume, fine-tune on the operational analysis for deployment, and keep the two sets of weights distinct. Worth citing in §4.6 directly: the policy is not a local invention, it is convergent practice.
+
+---
+
+## 6a. Fast generative sampling
+
+**Song, Y., P. Dhariwal, M. Chen, and I. Sutskever, 2023:** Consistency models. *Proceedings of the 40th International Conference on Machine Learning*, PMLR **202**, 32211–32252.
+[proceedings](https://proceedings.mlr.press/v202/song23a.html) · [arXiv:2303.01469](https://arxiv.org/abs/2303.01469)
+
+**[precedent — and the principled fix for the diffusion budget]**
+
+MERIDIAN's 13-minute stage budget is the binding constraint on ensemble size, and it is why [load shedding](Inference-Cycle) exists: when the cycle starts late, members get dropped. That is a blunt instrument — it trades tail resolution for punctuality.
+
+Consistency models are the alternative. They (cite index="143-1">generate high-quality samples by directly mapping noise to data, supporting fast one-step generation by design while still allowing multistep sampling to trade compute for sample quality</cite>. Two properties matter here:
+
+- **One-step generation collapses the sampling cost**, which is what the cosine-schedule step count in `build_diffusion` is currently trading against quality.
+- **Multistep sampling is still available**, so quality can be dialled up when the schedule permits — a *graded* response to time pressure rather than a binary shed.
+
+A consistency model can also be **distilled from a trained diffusion model**, so this need not be an architectural commitment made up front. Train MERIDIAN as a diffusion model, distil for the operational path if the budget binds.
+
+Prior art exists for weather specifically: **Stock, J., T. Arcomano, and R. Kotamarthi, 2025:** SWIFT: An autoregressive consistency model for efficient weather forecasting. [arXiv:2509.25631](https://arxiv.org/abs/2509.25631)
+
+This belongs on the [Roadmap](Roadmap) as the answer to "what if 13 minutes is not enough," ahead of shedding members.
 
 ---
 
@@ -134,6 +161,41 @@ Original CRPS: **Matheson, J. E., and R. L. Winkler, 1976:** Scoring rules for c
 [doi:10.1175/1520-0434(2000)015<0559:DOTCRP>2.0.CO;2](https://doi.org/10.1175/1520-0434(2000)015%3C0559:DOTCRP%3E2.0.CO;2)
 
 Decomposing CRPS into reliability and resolution, useful when a CRPS regression needs diagnosing.
+
+---
+
+## 7a. Intensity predictability and the operational program
+
+**Emanuel, K., and F. Zhang, 2016:** On the predictability and error sources of tropical cyclone intensity forecasts. *Journal of the Atmospheric Sciences*, **73**(9), 3739–3747.
+[doi:10.1175/JAS-D-16-0100.1](https://doi.org/10.1175/JAS-D-16-0100.1)
+
+**[claim — the most consequential paper on this page for how the system should be built]**
+
+Two findings, and both change something.
+
+**First, the framing.** (cite index="135-1">The skill of tropical cyclone intensity forecasts has improved slowly since such forecasts became routine, even though track forecast skill has increased markedly over the same period.</cite> Track and intensity are not two instances of one problem. Appendix B treats them symmetrically — same table, same structure of target and threshold — and the literature says they are not symmetric at all.
+
+**Second, and this is the one that reaches into the code.** Using a perfect-model framework, they find that (cite index="135-1">error growth over approximately the first few days is dominated by errors in initial intensity, after which errors in forecasting the track and large-scale environment take over.</cite>
+
+That is a direct statement about the [working-track noise emulator](Train-Serve-Consistency). `emulate_working_fix()` perturbs initial intensity, and the defaults ship at 5 kt when [Torn & Snyder](References) suggests 10–12 kt. If initial-intensity error dominates intensity error growth for the first few days, then:
+
+- the emulator is not a fidelity nicety, it is **modelling the dominant error source** at the leads the promotion gates score;
+- getting its magnitude wrong by a factor of two propagates straight into whether Stage B learns realistic intensity behaviour;
+- recalibration moves from "worth doing" to **prerequisite**.
+
+A follow-up sharpens it further: **Emanuel, K., and F. Zhang, 2017:** The role of inner-core moisture in tropical cyclone predictability and practical forecast skill. *J. Atmos. Sci.*, **74**(7), 2315–2324. [doi:10.1175/JAS-D-17-0008.1](https://doi.org/10.1175/JAS-D-17-0008.1) — intensity error growth is (cite index="138-1">at least as sensitive to the specification of inner-core moisture as to that of the wind field</cite>. Neither the feature set nor the emulator represents inner-core moisture at all. That is a gap worth naming rather than discovering later.
+
+**DeMaria, M., C. R. Sampson, J. A. Knaff, and K. D. Musgrave, 2014:** Is tropical cyclone intensity guidance improving? *Bulletin of the American Meteorological Society*, **95**(3), 387–398.
+[doi:10.1175/BAMS-D-12-00240.1](https://doi.org/10.1175/BAMS-D-12-00240.1)
+
+**[claim]** The quantitative companion to the above, and the standard citation for the track/intensity asymmetry. Also the reference for why statistical-dynamical models like SHIPS remained competitive long after dynamical models had won on track — relevant to any argument that the LSTM baseline is merely a warm-start.
+
+**Gall, R., J. Franklin, F. Marks, E. N. Rappaport, and F. Toepfer, 2013:** The Hurricane Forecast Improvement Project. *Bulletin of the American Meteorological Society*, **94**(3), 329–343.
+[doi:10.1175/BAMS-D-12-00071.1](https://doi.org/10.1175/BAMS-D-12-00071.1)
+
+**[precedent]** The HFIP program paper — the actual "HFIP overview" citation, distinct from DeMaria (2014), which is the guidance-assessment paper. HFIP set the error-reduction goals against which any new forecast system is implicitly measured, and its structure (a defined baseline, staged reduction targets, a stream for operational transition) is a reasonable template for how AEOLUS should present its own claims.
+
+Also useful: **DeMaria, M., J. L. Franklin, M. J. Onderlinde, and J. Kaplan, 2021:** Operational forecasting of tropical cyclone rapid intensification at the National Hurricane Center. *Atmosphere*, **12**(6), 683. [doi:10.3390/atmos12060683](https://doi.org/10.3390/atmos12060683) — the RI-specific verification record, and the right yardstick for the RI flag rather than a raw hit rate.
 
 ---
 
@@ -176,6 +238,22 @@ Two useful notes from the 2025 report for anyone building the backtest:
 
 ---
 
+## Unverified
+
+**"Zhang et al. (2025) — AI-based hurricane intensity prediction with coupled ocean feedback"**
+
+**Could not be located as cited.** Searching for this title, and for the topic, returns no matching paper. It may be a garbled or hallucinated citation; if it came from an LLM-generated reading list, that is the likely explanation. Do not cite it until a DOI is in hand.
+
+Three real 2025 papers sit near that description, and the intended one is probably among them:
+
+- **Zhang, G., M. Rao, J. Yuval, and M. Zhao, 2025:** Advancing seasonal prediction of tropical cyclone activity with a hybrid AI-physics climate model. *Environmental Research Letters*, **20**(9), 094031. [doi:10.1088/1748-9326/adf864](https://doi.org/10.1088/1748-9326/adf864) — matches the author and year, but it is NeuralGCM applied to *seasonal TC activity*, not intensity forecasting with ocean coupling.
+- **Lai, and Coauthors, 2025:** Towards skillful tropical cyclone forecasting by AI-model-driven high-resolution regional coupled model. *Meteorological Applications*. [doi:10.1002/met.70109](https://doi.org/10.1002/met.70109) — matches the *description* closely: Pangu-Weather and AIFS driving the atmosphere–ocean–wave coupled UWIN-CM, with (cite index="113-1">a 34% reduction in track error and 20% reduction in intensity error compared with the IFS-driven configuration</cite>.
+- **FuXi-TC, 2025:** [arXiv:2508.16168](https://arxiv.org/abs/2508.16168) — a diffusion framework for TC forecasts on a coupled ocean–atmosphere base model, where (cite index="154-1">explicit modeling of ocean feedback processes such as sea surface heat fluxes improves the representation of air–sea interactions</cite>. Architecturally the closest published analogue to AEOLUS+MERIDIAN as a whole.
+
+Whichever was meant, the theme is worth taking seriously: **the implementation currently treats SST and OHC as static daily inputs persisted from the previous day.** A storm's own cold wake is a first-order intensity feedback and it is not represented anywhere in the feature set. See [Roadmap](Roadmap).
+
+---
+
 ## What to do with this
 
 Three of these are not just citations — they change something.
@@ -185,6 +263,12 @@ Three of these are not just citations — they change something.
 3. **NHC's 2024–25 verification numbers** make Appendix B's absolute thresholds untenable as written. They need re-deriving, not adjusting.
 
 The 2026 experimental **elliptical cone** is a fourth, lower-priority item: it fits the cross/along-track decomposition already in the codebase.
+
+Three more, from the second round:
+
+4. **Emanuel & Zhang (2016)** promotes emulator recalibration from "worth doing" to prerequisite, because initial-intensity error is the dominant intensity error source at exactly the leads the promotion gates score. Their 2017 follow-up adds that inner-core moisture matters as much as the wind field — and nothing in the feature set represents it.
+5. **Song et al. (2023)** offers a better answer than load shedding to a binding diffusion budget: distil to a consistency model and get graded quality-vs-time instead of a binary member drop.
+6. **Ocean feedback** — whatever the intended Zhang citation was — points at a real omission. SST and OHC are persisted daily inputs; the storm's own cold wake is not modelled.
 
 ---
 
