@@ -107,6 +107,14 @@ Also added the reduced-ensemble **load-shedding** profile so a late fix sheds me
 
 An ensemble dramatically tighter than climatology five days out is displaying the underdispersion signature of a diffusion model over-anchored to its conditioning — and that is exactly when under-drawing the cone matters most.
 
+### 14. The Appendix B absolute targets are further off than v2.1 admits
+
+**Defect.** v2.1's Appendix B note said recent NHC 48 h track errors of "~55–65 nm" suggest the absolute targets "may trail" the baseline. The verification record is harsher: NHC official 48 h Atlantic track error was **45.4 n mi in 2024** (a record) and **53.4 n mi in 2025**, with NOAA's own GPRA target for 2026 at 51.0 n mi.
+
+Against a 45–55 nm baseline, a production threshold of 90 nm would admit a system roughly twice as bad as the incumbent.
+
+**Status: flagged, not fixed.** The beat-rate gate is what prevents that admission, which is why it is the primary criterion. The absolute thresholds should be re-derived from the verification database rather than adjusted by intuition. Two related points belong in the verification layer: the baseline has moved ~75% over twenty years, so a fixed threshold is meaningless across a multi-decade backtest; and NHC normalises by season difficulty using CLIPER5, which beat rate alone does not capture. See [References](References).
+
 ### 13. Flag inflation from opportunistic feeds — *minor*
 
 **Defect.** Treating dropsonde and microwave as "optional" meant every cycle without aircraft recon shipped marked degraded, which destroys the flag's information content.
@@ -131,4 +139,4 @@ Not corrections — choices made during implementation that a future reader migh
 
 ---
 
-Related: [Train/Serve Consistency](Train-Serve-Consistency) · [Inference Cycle](Inference-Cycle) · [Roadmap](Roadmap)
+Related: [References](References) · [Train/Serve Consistency](Train-Serve-Consistency) · [Inference Cycle](Inference-Cycle) · [Roadmap](Roadmap)

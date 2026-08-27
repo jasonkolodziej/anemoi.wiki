@@ -105,14 +105,29 @@ Appendix B.
 | Training cycle (parallel) | < 60 h | < 72 h |
 | Training cycle (sequential) | < 120 h | < 144 h |
 
-### Read the absolute numbers with caution
+### The absolute numbers do not survive contact with the verification record
 
-> Lead times are measured from synoptic time `t` with `t−6` NWP as input. The absolute track and intensity targets **should be re-baselined against the latest NHC verification report before being locked** — recent official 48 h track errors of roughly 55–65 nm suggest the v2 absolute targets may already trail the consensus baseline.
->
-> **The beat-rate metrics remain the primary success criteria**, because they measure against a live baseline rather than a number written down in 2026.
+Lead times are measured from synoptic time `t` with `t−6` NWP as input. The absolute targets need re-deriving, and by more than the scope's note suggests.
 
-`DEFAULT_THRESHOLDS` in `training/promotion.py` encodes the production column. The beat-rate gate is the one carrying the real claim.
+NHC official 48 h Atlantic track error, from the [verification database](https://www.nhc.noaa.gov/verification/):
+
+| Season | Error |
+|---|---|
+| 2023 | 69 n mi (a difficult year) |
+| 2024 | **45.4 n mi** — a record at every lead time |
+| 2025 | **53.4 n mi** |
+
+NOAA's own GPRA target for 2026 is 51.0 n mi. The operating baseline is therefore about **45–55 nm at 48 h**.
+
+> A system whose *production threshold* is 90 nm would be admitted to production while being roughly twice as bad as the incumbent. The beat-rate gate is the only thing preventing that — which is exactly why it is the primary criterion, not a supplement to the absolute limits.
+
+Two further consequences for the backtest:
+
+- Atlantic 24–72 h track errors have fallen roughly 75% over twenty years. A backtest spanning decades scores against a **moving** baseline, so a single fixed threshold is meaningless across that span.
+- NHC uses CLIPER5, a climatology-and-persistence model, to estimate each season's difficulty. A good year and an easy year are not the same thing, and beat rate alone will not distinguish them. A difficulty-normalised baseline belongs in the verification layer.
+
+`DEFAULT_THRESHOLDS` in `training/promotion.py` encodes the production column. It should be re-derived from the verification database rather than adjusted by intuition. Citations in [References](References).
 
 ---
 
-Related: [Experiment Tracking](Experiment-Tracking) · [Training Architecture](Training-Architecture) · [Inference Cycle](Inference-Cycle)
+Related: [References](References) · [Experiment Tracking](Experiment-Tracking) · [Training Architecture](Training-Architecture) · [Inference Cycle](Inference-Cycle)

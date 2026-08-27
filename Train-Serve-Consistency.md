@@ -22,6 +22,8 @@ A model fitted on the first distribution and served the second is being asked to
 
 Three rules, each mechanised.
 
+> **This is convergent practice, not a local invention.** GenCast (Price et al., *Nature* 2025) was trained on ERA5 and subsequently fine-tuned on operationally available HRES-fc0 analyses for deployment as WeatherNext; the public repository ships **both** the ERA5 and the operational weight sets. Same two-stage structure, arrived at independently by a team shipping an operational system. See [References](References).
+
 ### 1. ERA5 pretrains; GDAS serves
 
 | Stage | Data | Period | Purpose |
@@ -79,8 +81,10 @@ Six independent checks for one policy is deliberate. Each guards a different ent
 | Constant | Default | Status |
 |---|---|---|
 | `position_rms_nm` | 15.0 | Documented placeholder |
-| `intensity_rms_kt` | 5.0 | Documented placeholder |
-| `pressure_rms_mb` | 3.0 | Documented placeholder |
+| `intensity_rms_kt` | 5.0 | Placeholder — **likely optimistic** |
+| `pressure_rms_mb` | 3.0 | Placeholder — **likely optimistic** |
+
+> Torn & Snyder (2012) put satellite-only intensity uncertainty near 10 kt for tropical storms and 12 kt for category 1–2, with pressure uncertainty from 7 to 12 mb by intensity. The scope's 5 kt and 3 mb are roughly half that and less. They also find the error is **intensity-dependent** — position uncertainty falls with intensity while intensity uncertainty rises — which the current scalar-RMS emulator does not represent. See [References](References).
 
 `recalibrate_from_pairs()` measures the real values from archived working/final pairs and **should replace these before Stage B is taken seriously**:
 
@@ -134,4 +138,4 @@ See [Degraded Modes](Degraded-Modes).
 
 ---
 
-Related: [Data Sources](Data-Sources) · [Training Architecture](Training-Architecture) · [Monitoring](Monitoring) · [Decision Log](Decision-Log)
+Related: [References](References) · [Data Sources](Data-Sources) · [Training Architecture](Training-Architecture) · [Monitoring](Monitoring) · [Decision Log](Decision-Log)

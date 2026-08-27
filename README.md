@@ -15,7 +15,7 @@ A GitHub wiki is a separate git repository at `<repo>.wiki.git`. It must be init
 #    This initialises the wiki repo. The placeholder page is overwritten below.
 
 # 2. Clone and populate.
-git clone https://github.com/jasonkolodziej/aeolus-meridian.wiki.git
+git clone https://github.com/<owner>/aeolus-meridian.wiki.git
 cd aeolus-meridian.wiki
 
 cp /path/to/these/files/*.md .
@@ -51,7 +51,7 @@ Verify `_Sidebar.md` renders on the right and `_Footer.md` at the bottom. If not
 
 ## Page inventory
 
-25 files: 22 content pages, 2 special pages, this README.
+26 files: 23 content pages, 2 special pages, this README.
 
 | Page | Covers |
 |---|---|
@@ -75,6 +75,7 @@ Verify `_Sidebar.md` renders on the right and `_Footer.md` at the bottom. If not
 | `Codebase-Map` | Module layout, key types, exceptions |
 | `Configuration-Reference` | The three YAML files |
 | `Testing` | Suite map, conventions, fixtures |
+| `References` | Verified scholarly citations for algorithms, thresholds and baselines |
 | `Decision-Log` | v2→v2.1 changes plus implementation findings |
 | `Roadmap` | Synthetic components, open questions, sequencing |
 | `Glossary` | Appendix A, extended |

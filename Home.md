@@ -91,4 +91,4 @@ Both are places where the arithmetic did not agree with the scope text. Details 
 [Getting Started](Getting-Started) · [Codebase Map](Codebase-Map) · [Configuration Reference](Configuration-Reference) · [Testing](Testing)
 
 **Project**
-[Decision Log](Decision-Log) · [Roadmap](Roadmap)
+[References](References) · [Decision Log](Decision-Log) · [Roadmap](Roadmap)

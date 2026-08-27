@@ -31,5 +31,6 @@
 - [Testing](Testing)
 
 **Project**
+- [References](References)
 - [Decision Log](Decision-Log)
 - [Roadmap](Roadmap)

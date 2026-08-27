@@ -34,6 +34,8 @@ The first production task. Interfaces to satisfy: `GriddedFields`, `Track`, `Ava
 
 `WorkingTrackNoise` defaults (15 nm, 5 kt, 3 mb) are documented placeholders from the scope. `recalibrate_from_pairs()` measures the real values from archived working/final pairs. Until that runs, Stage B is fine-tuning against a guess at the operational noise floor.
 
+The published estimates say the guess is optimistic. Torn & Snyder (2012) put satellite-only intensity uncertainty near 10–12 kt and pressure at 7–12 mb — roughly double the defaults. They also find the error is **intensity-dependent**, which the scalar-RMS emulator cannot express. Making `WorkingTrackNoise` a function of intensity is a small change and probably worth doing at the same time as recalibration. See [References](References).
+
 ---
 
 ## 4. Open technical questions
@@ -62,11 +64,17 @@ HPA scales pods, not nodes. On a fixed-size cluster, autoscaling a training job 
 
 ---
 
+### Elliptical cone segments
+
+For the 2026 season NHC is issuing an **experimental cone built from ellipses rather than circles**, separating the speed and directional components of forecast error. The codebase already computes exactly that decomposition in `metrics/track.cross_along_track_nm`, so an elliptical `ConeSegment` is a natural extension and would align the product with where the official graphic is heading. Lower priority than the items above, but cheap.
+
+---
+
 ## 5. Smaller items
 
 - **Config loader.** `configs/*.yaml` currently document the parameters; module constants carry them. A loader would remove the duplication — and should validate `vitals_timeout_minutes` against `derive_vitals_timeout()` rather than trusting the file.
 - **Cone radii into YAML.** `CLIMATOLOGICAL_CONE_NM` lives in `postprocess.py`; it is seasonal data and belongs in config.
-- **Per-storm aggregation for Diebold–Mariano.** The implementation uses a lag-0 variance estimate. Serially-correlated 6-hourly fixes should be aggregated to one case per storm before the test, or it is anti-conservative. The aggregation helper is not written.
+- **Per-storm aggregation for Diebold–Mariano.** The implementation uses a lag-0 variance estimate. Serially-correlated 6-hourly fixes must be aggregated to one case per storm first. Coroneo & Iacone (2024) show this is worse than anti-conservative: past a dependence threshold the test loses all power and rejects a correct null. The aggregation helper is not written.
 - **PyTorch Geometric.** The GNN uses `index_add_` scatter to avoid the dependency. Swapping in PyG is a local change if the mesh grows.
 - **Great Expectations gates.** Named in the scope, not implemented. The data quality gate between raw lake and processed lake is currently a gap.
 
@@ -85,4 +93,4 @@ HPA scales pods, not nodes. On a fixed-size cluster, autoscaling a training job 
 
 ---
 
-Related: [Decision Log](Decision-Log) · [Configuration Reference](Configuration-Reference) · [Getting Started](Getting-Started)
+Related: [References](References) · [Decision Log](Decision-Log) · [Configuration Reference](Configuration-Reference) · [Getting Started](Getting-Started)
