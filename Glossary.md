@@ -8,15 +8,17 @@ Scope v2.1 Appendix A, extended with terms introduced by the implementation.
 
 | Term | Definition |
 |---|---|
-| **AEOLUS** | Deterministic hurricane forecast engine — track and intensity |
-| **MERIDIAN** | Probabilistic ensemble generator using diffusion models |
+| **AEOLUS** | Deterministic hurricane forecast engine — track and intensity - Named for the Greek god of the winds. |
+| **MERIDIAN** | Probabilistic ensemble generator using diffusion models - Named for the longitudinal lines that connect the world's weather observing networks. |
 | **Group 1** | The five independent deterministic models: LSTM, CNN, Transformer, GNN, PINN |
 | **Group 2** | Diffusion (MERIDIAN) — depends on Group 1 latents |
 | **Group 3** | Fusion consensus model — depends on Group 1 latents |
 | **Latent signature** | Deterministic hash of a Group 1 version set, e.g. `lstmv3-cnnv2-...`. Pinning refuses a set whose derived models disagree with it |
 | **Model set** | A coherent pinned collection of all seven models. Production runs a set, not individual models |
 
-## Data and organisations
+> **Analogy:** AEOLUS is the car. MERIDIAN is the engine.
+
+## Data and Organizations
 
 | Term | Definition |
 |---|---|
