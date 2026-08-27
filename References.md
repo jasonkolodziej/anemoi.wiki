@@ -143,7 +143,7 @@ This belongs on the [Roadmap](Roadmap) as the answer to "what if 13 minutes is n
 **Coroneo, L., and F. Iacone, 2024:** Testing for equal predictive accuracy with strong dependence.
 [arXiv:2409.12662](https://arxiv.org/abs/2409.12662)
 
-**[implemented — supports the docstring caveat]** The implementation warns that serially-correlated 6-hourly fixes must be aggregated to one case per storm first. This paper is why: <cite index="103-1">the power of the DM test decreases as dependence in the loss differential increases, and past a certain threshold the test has no power and the correct null is spuriously rejected</cite>. Applied naively to 6-hourly fixes from the same storm, the test would not merely be anti-conservative — it could reject in the wrong direction. The aggregation helper is [still unwritten](Roadmap).
+**[implemented — supports the docstring caveat]** The implementation warns that serially-correlated 6-hourly fixes must be aggregated to one case per storm first. This paper is why: <cite index="103-1">the power of the DM test decreases as dependence in the loss differential increases, and past a certain threshold the test has no power and the correct null is spuriously rejected</cite>. Applied naively to 6-hourly fixes from the same storm, the test would not merely be anti-conservative — it could reject in the wrong direction. `metrics.track.aggregate_by_storm()` collapses per-fix errors to one case per storm; call it before `diebold_mariano` on any multi-fix sample.
 
 **Gneiting, T., and A. E. Raftery, 2007:** Strictly proper scoring rules, prediction, and estimation. *Journal of the American Statistical Association*, **102**(477), 359–378.
 [doi:10.1198/016214506000001437](https://doi.org/10.1198/016214506000001437)

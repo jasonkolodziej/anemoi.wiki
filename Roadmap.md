@@ -38,6 +38,8 @@ The published estimates say the guess is optimistic. Torn & Snyder (2012) put sa
 
 > **This is a prerequisite, not a nicety.** Emanuel & Zhang (2016) find that intensity error growth over the first few days is dominated by **initial-intensity error** — precisely what the emulator perturbs, at precisely the leads the promotion gates score. An emulator wrong by a factor of two is misrepresenting the dominant error source. See [References](References).
 
+`WorkingTrackNoise.from_literature()` ships the Torn & Snyder values as an opt-in alternative, so you can measure how sensitive Stage B is to the noise assumption before real paired data exists. If fine-tuned performance moves materially between it and the defaults, the emulator is load-bearing and recalibration cannot wait. The defaults are deliberately unchanged — they are what §4.6.2 specifies, and moving them silently would change Stage B without a recorded decision.
+
 ---
 
 ## 4. Open technical questions
@@ -94,7 +96,7 @@ For the 2026 season NHC is issuing an **experimental cone built from ellipses ra
 
 - **Config loader.** `configs/*.yaml` currently document the parameters; module constants carry them. A loader would remove the duplication — and should validate `vitals_timeout_minutes` against `derive_vitals_timeout()` rather than trusting the file.
 - **Cone radii into YAML.** `CLIMATOLOGICAL_CONE_NM` lives in `postprocess.py`; it is seasonal data and belongs in config.
-- **Per-storm aggregation for Diebold–Mariano.** The implementation uses a lag-0 variance estimate. Serially-correlated 6-hourly fixes must be aggregated to one case per storm first. Coroneo & Iacone (2024) show this is worse than anti-conservative: past a dependence threshold the test loses all power and rejects a correct null. The aggregation helper is not written.
+- ~~**Per-storm aggregation for Diebold–Mariano.**~~ Done — `metrics.track.aggregate_by_storm()`. The DM test uses a lag-0 variance estimate valid only for independent cases; Coroneo & Iacone (2024) show that with dependent losses it loses power entirely and can reject a correct null. Nothing in the code can *detect* dependence, so calling the helper remains the analyst's responsibility.
 - **PyTorch Geometric.** The GNN uses `index_add_` scatter to avoid the dependency. Swapping in PyG is a local change if the mesh grows.
 - **Great Expectations gates.** Named in the scope, not implemented. The data quality gate between raw lake and processed lake is currently a gap.
 
