@@ -30,16 +30,16 @@ sources.assert_not_operational("era5")
 
 | Source | Provider | Latency | Role | Format | Retention |
 |---|---|---|---|---|---|
-| `besttrack_working` | NHC ATCF (a-/b-deck, TC-Vitals) | ~45–90 min | Operational | ATCF text | Permanent |
-| `besttrack_final` | NHC / NOAA (HURDAT2) | Post-season | **Labels only** | CSV / ATCF | Permanent |
-| `gdas_gfs` | NOAA NOMADS | ~3.5–4 h | Operational | GRIB2 | 2015– archived; rolling 2 yr hot |
-| `era5` | Copernicus CDS | ~5 days (ERA5T) | **Pretrain only** | GRIB / NetCDF | Rolling 10 yr + permanent storm extracts |
-| `goes` | NOAA AWS / GCS (GOES-18/19) | ~5–20 min | Operational | NetCDF / Zarr | Rolling 1 yr raw; permanent crops |
-| `ndbc` | NDBC buoy / C-MAN | ~15 min–1 h | Operational | JSON / NetCDF | Rolling 3 yr |
-| `dropsonde` | NOAA / AFRC | Event-driven, 1–3 h | Operational (opportunistic) | BUFR / NetCDF | Permanent |
-| `microwave` | RSS / CIMSS | 1–4 h, orbit-dependent | Operational (opportunistic) | HDF5 | Rolling 2 yr + permanent crops |
-| `sst_ohc` | NOAA / Copernicus | ~1 day | Operational | NetCDF | Rolling 5 yr |
-| `ensemble_perturbations` | GEFS / ECMWF EPS | ~4–6 h | Operational | GRIB2 | Rolling 1 yr |
+| `besttrack_working` | [NHC ATCF (a-/b-deck, TC-Vitals)](https://ftp.nhc.noaa.gov/atcf/) | ~45–90 min | Operational | ATCF text | Permanent |
+| `besttrack_final` | [NHC / NOAA (HURDAT2)]() | Post-season | **Labels only** | CSV / ATCF | Permanent |
+| `gdas_gfs` | [NOAA NOMADS](https://nomads.ncep.noaa.govcd) | ~3.5–4 h | Operational | GRIB2 | 2015– archived; rolling 2 yr hot |
+| `era5` | [Copernicus CDS](https://cds.climate.copernicus.eu) | ~5 days (ERA5T) | **Pretrain only** | GRIB / NetCDF | Rolling 10 yr + permanent storm extracts |
+| `goes` | [NOAA AWS / GCS (GOES-18/19)](https://registry.opendata.aws/noaa-goes/) | ~5–20 min | Operational | NetCDF / Zarr | Rolling 1 yr raw; permanent crops |
+| `ndbc` | [NDBC buoy / C-MAN](https://www.ndbc.noaa.gov) | ~15 min–1 h | Operational | JSON / NetCDF | Rolling 3 yr |
+| `dropsonde` | [NOAA / AFRC] `Seek source` | Event-driven, 1–3 h | Operational (opportunistic) | BUFR / NetCDF | Permanent |
+| `microwave` | [RSS / CIMSS] `Seek source` | 1–4 h, orbit-dependent | Operational (opportunistic) | HDF5 | Rolling 2 yr + permanent crops |
+| `sst_ohc` | [NOAA / Copernicus] | ~1 day | Operational | NetCDF | Rolling 5 yr |
+| `ensemble_perturbations` | [GEFS / ECMWF EPS]`` | ~4–6 h | Operational | GRIB2 | Rolling 1 yr |
 
 **Retention note.** Raw imagery retention stays rolling for cost, but storm-relative crops are retained permanently so the CNN training archive grows beyond the rolling window. This reconciles the retention policy with the multi-decade splits — v2's 1-year GOES retention contradicted its own 1980–2025 training plan.
 
