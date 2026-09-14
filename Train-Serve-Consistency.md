@@ -36,7 +36,7 @@ Stage B's learning rate defaults to an order of magnitude below Stage A's (1e-4 
 **Stage B is never optional.** A run that stops after Stage A produces a model that is excellent on data it will never see. `assert_deployable()` is what stops it reaching the registry.
 
 ```python
-from aeolus.training.curriculum import Curriculum, assert_deployable
+from anemoi.training.curriculum import Curriculum, assert_deployable
 cur = Curriculum.standard("lstm")          # A then B
 assert_deployable(run)                      # raises CurriculumError if incomplete
 ```
@@ -89,7 +89,7 @@ Six independent checks for one policy is deliberate. Each guards a different ent
 `recalibrate_from_pairs()` measures the real values from archived working/final pairs and **should replace these before Stage B is taken seriously**:
 
 ```python
-from aeolus.data.besttrack import recalibrate_from_pairs
+from anemoi.data.besttrack import recalibrate_from_pairs
 noise = recalibrate_from_pairs([(working_fix, final_fix), ...])
 ```
 

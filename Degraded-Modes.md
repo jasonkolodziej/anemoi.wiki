@@ -15,7 +15,7 @@ The cycle is written around its failure modes, because a hurricane forecast that
 | Working fix late past the timeout | Extrapolate from the last two fixes | `vitals=estimated` |
 | `t−6` NWP missing | Fall back to `t−12` | `nwp_stale=12h` |
 | All NWP missing within 12 h | Abandon the cycle; LSTM + climatology mode | `CycleAbandoned` raised |
-| Diffusion crash or empty ensemble | Climatological-spread ensemble | `meridian_fallback:<ExcType>` |
+| Diffusion crash or empty ensemble | Climatological-spread ensemble | `spread_fallback:<ExcType>` |
 | Optional feed missing | Continue | `missing:<source>` |
 | **Opportunistic** feed missing | Continue | **no flag** |
 | Late start would breach the margin | Reduced-ensemble profile | `load_shed` on the plan |
@@ -28,7 +28,7 @@ The cycle is written around its failure modes, because a hurricane forecast that
 Past `t + 1:20` the cycle stops waiting and runs on an extrapolated vitals estimate. Late is worse than approximate: an advisory published without our guidance is worth nothing.
 
 ```python
-from aeolus.inference.cycle import extrapolate_fix
+from anemoi.inference.cycle import extrapolate_fix
 fix = extrapolate_fix(history, target_time)   # quality = ESTIMATED
 ```
 
@@ -58,7 +58,7 @@ A `t−12` cycle runs but is marked `degraded` and carries `nwp_stale=12h`, whic
 
 ---
 
-## MERIDIAN failure
+## Anemoi-Spread failure
 
 Any exception from the ensemble generator — or an empty member list — degrades rather than blocks:
 
@@ -97,7 +97,7 @@ Aircraft recon only flies for threatening storms; a microwave overpass either ha
 | Copernicus CDS outage | Stage A data delayed; **zero operational impact** | Queue ERA5 backfill; pause skew-audit jobs |
 | NOMADS outage | Operational gridded input missing | Cached `t−12`; > 12 h stale → LSTM + climatology with staleness flag |
 | Single model divergence | Bad forecast | Fusion layer down-weights on recent validation performance |
-| Diffusion model crash | No ensemble | AEOLUS deterministic + climatological spread |
+| Diffusion model crash | No ensemble | Anemoi-Core deterministic + climatological spread |
 | Data corruption | Garbage in, garbage out | Great Expectations gates prevent it reaching inference |
 | MLflow server down | No tracking | Local JSON/SQLite fallback; sync when restored |
 | Parallel worker crash | One model fails | Orchestrator marks the job failed; siblings continue; downstream skipped |
@@ -110,7 +110,7 @@ Aircraft recon only flies for threatening storms; a microwave overpass either ha
 The fusion layer down-weights a divergent model by inverse recent error, **with a floor**:
 
 ```python
-from aeolus.inference.cycle import fusion_weights
+from anemoi.inference.cycle import fusion_weights
 fusion_weights({"lstm": 100.0, "transformer": 50.0, "gnn": 12.0}, floor=0.02)
 ```
 

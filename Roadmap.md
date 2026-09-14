@@ -54,7 +54,7 @@ Stage A pretraining on ERA5 helps. The honest mitigations are aggressive augment
 
 ### Ensemble dispersion at recurvature
 
-MERIDIAN conditioned on AEOLUS latents will tend to underdisperse precisely where the distribution is bimodal — a recurving storm that might go out to sea or might not.
+Anemoi-Spread conditioned on Anemoi-Core latents will tend to underdisperse precisely where the distribution is bimodal — a recurving storm that might go out to sea or might not.
 
 `build_diffusion(extra_conditioning_dim=...)` exists so raw fields or GEFS/EPS perturbations can be added to the conditioning vector. The **rank histogram and spread-skill ratio are how you find out whether that was enough**, and both should be tracked per-lead from the first backtest, not after deployment.
 
@@ -80,9 +80,9 @@ HPA scales pods, not nodes. On a fixed-size cluster, autoscaling a training job 
 
 ### Consistency distillation for the diffusion budget
 
-The 13-minute MERIDIAN stage budget is what forces [load shedding](Inference-Cycle), and shedding members is a blunt response — it trades tail resolution for punctuality with no middle setting.
+The 13-minute Anemoi-Spread stage budget is what forces [load shedding](Inference-Cycle), and shedding members is a blunt response — it trades tail resolution for punctuality with no middle setting.
 
-Consistency models (Song et al. 2023) support one-step generation by design while still allowing multistep sampling to trade compute for quality, and can be **distilled from an already-trained diffusion model**. That gives a graded response to time pressure instead of a binary drop, and it is not an up-front architectural commitment: train MERIDIAN as a diffusion model, distil for the operational path if and when the budget binds. SWIFT (Stock et al. 2025) is prior art for weather specifically.
+Consistency models (Song et al. 2023) support one-step generation by design while still allowing multistep sampling to trade compute for quality, and can be **distilled from an already-trained diffusion model**. That gives a graded response to time pressure instead of a binary drop, and it is not an up-front architectural commitment: train Anemoi-Spread as a diffusion model, distil for the operational path if and when the budget binds. SWIFT (Stock et al. 2025) is prior art for weather specifically.
 
 This should be evaluated before the load-shedding path is relied on in production.
 

@@ -19,7 +19,7 @@ The check that makes the [train/serve policy](Train-Serve-Consistency) self-chec
 **How it works.** Roughly five days after each cycle, ERA5T becomes available for that synoptic time. The deterministic stack is re-run on ERA5T inputs and compared against what the operational GDAS-driven run produced. A growing gap means the fine-tuning stage has gone stale relative to whatever NCEP changed in the operational system.
 
 ```python
-from aeolus.monitoring.skew import SkewMonitor, SkewSample, audit_due
+from anemoi.monitoring.skew import SkewMonitor, SkewSample, audit_due
 
 audit_due(target_time, now)          # True once ERA5T should be usable
 monitor = SkewMonitor()
@@ -99,7 +99,7 @@ Loss above `baseline × 1.15` for **three consecutive checks**. A single recover
 
 - **Model performance:** Grafana displaying real-time track/intensity errors against NHC and ECMWF baselines, per lead time
 - **Data drift:** Evidently AI reports comparing incoming feature distributions to the Stage B distribution
-- **Cycle health:** flag rates over time — `vitals=estimated`, `nwp_stale`, `meridian_fallback`, `load_shed`
+- **Cycle health:** flag rates over time — `vitals=estimated`, `nwp_stale`, `spread_fallback`, `load_shed`
 
 That last one is worth building early. A single degraded cycle is routine; a rising rate is a leading indicator that the vitals feed, the NWP transfer or the compute envelope needs attention before it becomes an outage.
 

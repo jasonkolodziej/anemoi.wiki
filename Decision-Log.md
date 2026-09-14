@@ -40,7 +40,7 @@ What changed between scope v2 and v2.1, and what changed again during implementa
 
 ### 5. Infeasible cycle timing (§6.2) — *major*
 
-**Defect.** "00:45 AEOLUS ready" assumed same-cycle GFS. GFS 0.25° publishes ~3.5–4 h after cycle time. Not tight — impossible.
+**Defect.** "00:45 Anemoi-Core ready" assumed same-cycle GFS. GFS 0.25° publishes ~3.5–4 h after cycle time. Not tight — impossible.
 
 **Fix.** Cycle `t` consumes the `t−6` cycle. Cycle gated on TC-Vitals arrival. Delivery targeted ahead of the t+3:00 advisory, which is the operative deadline.
 
@@ -79,7 +79,7 @@ v2's `<75 nm @ 48 h` may already be behind current NHC official performance (~55
 These were not defects with a clean fix. They are risks worth tracking. See [Roadmap](Roadmap).
 
 - **Sample size.** ~10–15k synoptic fixes total is thin for a 6-layer transformer and a diffusion model.
-- **Ensemble underdispersion.** MERIDIAN conditioned on AEOLUS latents will tend to underdisperse at recurvature, where the distribution is bimodal.
+- **Ensemble underdispersion.** Anemoi-Spread conditioned on Anemoi-Core latents will tend to underdisperse at recurvature, where the distribution is bimodal.
 - **Mid-storm model churn.** Addressed for the nightly refresh; the general principle (pin during storms) is worth extending.
 - **HPA scales pods, not nodes.** Autoscaling a training job on a fixed-size cluster accomplishes nothing.
 

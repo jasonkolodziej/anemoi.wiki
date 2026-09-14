@@ -1,6 +1,6 @@
-# AEOLUS / MERIDIAN
+# Anemoi
 
-**AEOLUS** is a deterministic hurricane forecast engine. **MERIDIAN** is its probabilistic ensemble generator. Together they fuse six model architectures into track and intensity forecasts, plus the cone, intensity PDF, landfall probability and rapid-intensification flag derived from the ensemble.
+**Anemoi-Core** is a deterministic hurricane forecast engine. **Anemoi-Spread** is its probabilistic ensemble generator. Together they fuse six model architectures into track and intensity forecasts, plus the cone, intensity PDF, landfall probability and rapid-intensification flag derived from the ensemble.
 
 This wiki documents **Scope v2.1** and the reference implementation built against it.
 
@@ -55,8 +55,8 @@ flowchart TD
     G3 --> P
     G4 --> P
     P --> FU[Fusion / consensus]
-    FU --> AE[**AEOLUS**<br/>deterministic track + intensity]
-    AE --> ME[**MERIDIAN**<br/>diffusion ensemble<br/>20–50 members]
+    FU --> AE[**Anemoi-Core**<br/>deterministic track + intensity]
+    AE --> ME[**Anemoi-Spread**<br/>diffusion ensemble<br/>20–50 members]
     ME --> PP[Post-processing:<br/>cone, intensity PDF,<br/>landfall, RI flag]
     PP --> OUT[Dissemination:<br/>JSON / GeoJSON / archive]
 ```

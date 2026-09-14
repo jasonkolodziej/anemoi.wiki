@@ -6,7 +6,7 @@ Scope v2.1 §6. Implemented in `inference/scheduler.py` and `inference/cycle.py`
 
 ## The v2 problem
 
-v2's schedule had AEOLUS products ready at **t+0:45**, consuming the GFS cycle named `t`. GFS 0.25° publishes roughly 3.5–4 hours after its cycle time. At t+0:45 that data does not exist.
+v2's schedule had Anemoi-Core products ready at **t+0:45**, consuming the GFS cycle named `t`. GFS 0.25° publishes roughly 3.5–4 hours after its cycle time. At t+0:45 that data does not exist.
 
 The schedule was not tight. It was impossible.
 
@@ -30,7 +30,7 @@ Two changes carry it.
 The `t−6` cycle's 6-hour forecast is valid at `t` and published well before `t`.
 
 ```python
-from aeolus.time_utils import select_nwp_cycle
+from anemoi.time_utils import select_nwp_cycle
 sel = select_nwp_cycle(t, available_cycles={t, t - timedelta(hours=6)})
 sel.nwp_cycle    # t − 6h, even though t was offered
 sel.lag_hours    # 6
@@ -38,7 +38,7 @@ sel.lag_hours    # 6
 
 `select_nwp_cycle` **will not select the cycle named `t`** even if it appears in the available set. At `t` it does not exist, and selecting it silently is precisely the v2 error. Selection walks back in 6-hour steps from `t−6` to `t − max_lag_hours`.
 
-> This matches operational reality at forecast centres: "current-cycle" NWP guidance in an NHC advisory package is itself from the previous synoptic run. AEOLUS makes the same trade explicitly rather than accidentally.
+> This matches operational reality at forecast centres: "current-cycle" NWP guidance in an NHC advisory package is itself from the previous synoptic run. Anemoi-Core makes the same trade explicitly rather than accidentally.
 
 ### The cycle is gated on the working fix, not the clock
 
@@ -82,9 +82,9 @@ Every timing test is written against a configured oracle rather than a mocked cl
 | Data assembly & QC gate | 10 min | 20 min |
 | Preprocessing (regrid, storm-relative, features) | 15 min | 25 min |
 | Deterministic inference (LSTM ∥ Transformer ∥ GNN ∥ CNN, then PINN) | 10 min | 18 min |
-| Fusion → **AEOLUS out** | 2 min | 4 min |
-| MERIDIAN diffusion (20 members; 50 relaxed) | 13 min | 25 min |
-| Post-processing (cone, PDFs, RI flag) → **MERIDIAN out** | 5 min | 10 min |
+| Fusion → **Anemoi-Core out** | 2 min | 4 min |
+| Anemoi-Spread diffusion (20 members; 50 relaxed) | 13 min | 25 min |
+| Post-processing (cone, PDFs, RI flag) → **Anemoi-Spread out** | 5 min | 10 min |
 | **Total** | **55 min** | **102 min** |
 
 ### Reduced profile — load shedding
@@ -95,11 +95,11 @@ Every timing test is written against a configured oracle rather than a mocked cl
 | Preprocessing | 12 min | 18 min |
 | Deterministic inference | 10 min | 16 min |
 | Fusion | 2 min | 4 min |
-| MERIDIAN diffusion (~10 members) | 6 min | 10 min |
+| Anemoi-Spread diffusion (~10 members) | 6 min | 10 min |
 | Post-processing | 4 min | 8 min |
 | **Total** | **42 min** | **70 min** |
 
-The saving is almost entirely MERIDIAN. A smaller ensemble is a real loss of tail resolution — it is a smaller loss than delivering nothing before the advisory goes out.
+The saving is almost entirely Anemoi-Spread. A smaller ensemble is a real loss of tail resolution — it is a smaller loss than delivering nothing before the advisory goes out.
 
 ---
 
@@ -144,8 +144,8 @@ plan.degraded                    # True
 ## Running a cycle
 
 ```python
-from aeolus.inference.scheduler import plan_cycle
-from aeolus.inference.cycle import run_cycle
+from anemoi.inference.scheduler import plan_cycle
+from anemoi.inference.cycle import run_cycle
 
 plan = plan_cycle(t, oracle)
 output = run_cycle(plan, initial_fix, deterministic_fn, ensemble_fn)

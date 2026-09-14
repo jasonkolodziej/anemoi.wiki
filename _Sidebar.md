@@ -1,4 +1,4 @@
-### [AEOLUS / MERIDIAN](Home)
+### [Anemoi](Home)
 
 **Concepts**
 - [System Architecture](System-Architecture)

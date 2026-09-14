@@ -103,7 +103,7 @@ Two properties are enforced mechanically because both were ambiguous in v2:
 > v2's text described the split as "storm-wise, not time-wise" while defining it by year ranges. It is in fact **both**, and both properties are worth keeping — so `assert_no_leakage()` asserts both rather than leaving it to be argued about.
 
 ```python
-from aeolus.data.splits import assign_splits, assert_no_leakage
+from anemoi.data.splits import assign_splits, assert_no_leakage
 assignment = assign_splits(tracks)
 assert_no_leakage(assignment, tracks)   # raises LeakageError
 ```

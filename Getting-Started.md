@@ -9,8 +9,8 @@
 ## Install
 
 ```bash
-git clone <repo-url> aeolus-meridian
-cd aeolus-meridian
+git clone <repo-url> anemoi
+cd anemoi
 
 uv sync                      # core: numpy + pyyaml
 uv sync --extra torch        # add the model implementations
@@ -31,7 +31,7 @@ Expect **241 passed, 15 skipped**. The skips are the `torch`-marked model tests;
 ## First commands
 
 ```bash
-uv run aeolus schedule 2026-08-06
+uv run anemoi schedule 2026-08-06
 ```
 
 The fastest way to see what v2.1 changed. Prints cycle start gated on the working fix, the six stage budgets, and the worst-case margin against the advisory deadline:
@@ -49,13 +49,13 @@ cycle 20260806_06Z  start 06:45Z  nwp t-6h
 ```
 
 ```bash
-uv run aeolus schedule 2026-08-06 --worst-case   # plan against max feed latencies
-uv run aeolus sources                            # which feeds may be read in production
-uv run aeolus cycle 20260806_06Z                 # one demo cycle, JSON payload out
-uv run aeolus splits --start 2015 --end 2026     # storm-wise split summary
+uv run anemoi schedule 2026-08-06 --worst-case   # plan against max feed latencies
+uv run anemoi sources                            # which feeds may be read in production
+uv run anemoi cycle 20260806_06Z                 # one demo cycle, JSON payload out
+uv run anemoi splits --start 2015 --end 2026     # storm-wise split summary
 ```
 
-`aeolus sources` marks non-operational sources with `*`:
+`anemoi sources` marks non-operational sources with `*`:
 
 ```
 * besttrack_final         labels_only    ~4320.0h  NHC / NOAA (HURDAT2)
@@ -70,7 +70,7 @@ uv run aeolus splits --start 2015 --end 2026     # storm-wise split summary
 
 **Real and tested:** cycle timing and input availability, the pretrain/fine-tune curriculum, promotion gates, model-set pinning, retraining triggers, degraded modes, skew and drift monitoring, verification metrics.
 
-**Synthetic:** HURDAT2, ERA5, GDAS/GFS and GOES are not wired in. `aeolus.data.synthetic` generates archives with the same shape and statistics — including a deliberate ERA5-vs-GDAS offset, without which the skew machinery would have nothing to detect. The generator's `GDAS_BIAS` constant is not a claim about the real offset between those analysis systems.
+**Synthetic:** HURDAT2, ERA5, GDAS/GFS and GOES are not wired in. `anemoi.data.synthetic` generates archives with the same shape and statistics — including a deliberate ERA5-vs-GDAS offset, without which the skew machinery would have nothing to detect. The generator's `GDAS_BIAS` constant is not a claim about the real offset between those analysis systems.
 
 **Untrained:** the seven model builders produce correct shapes and latent contracts. They have never seen data.
 

@@ -4,7 +4,7 @@
 uv run pytest                       # full suite
 uv run pytest -m "not torch"        # skip model tests explicitly
 uv run pytest tests/test_scheduler.py -v
-uv run pytest --cov=aeolus
+uv run pytest --cov=anemoi
 ```
 
 **241 passing, 15 skipped.** The skips are `torch`-marked model tests; `conftest.py` skips them automatically when the extra is absent, so a fresh `uv sync` still gives you a green run.

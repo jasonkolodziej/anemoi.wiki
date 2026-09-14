@@ -11,13 +11,13 @@ MLflow is the intended backend. When it is absent or unreachable the registry de
 ```
 mlflow/
 ├── experiments/
-│   ├── aeolus_lstm/          runs/ · hyperparameter_sweeps/ · ablation_studies/
-│   ├── aeolus_transformer/
-│   ├── aeolus_gnn/
-│   ├── aeolus_cnn/
-│   ├── aeolus_pinn/
-│   ├── meridian_diffusion/
-│   └── aeolus_fusion/
+│   ├── boreas/          runs/ · hyperparameter_sweeps/ · ablation_studies/
+│   ├── notus/
+│   ├── eurus/
+│   ├── zephyrus/
+│   ├── kaikias/
+│   ├── skiron/
+│   └── fusion/
 ├── models/
 │   └── <name>/  version-N (staging | production | archived)
 └── datasets/
@@ -31,8 +31,8 @@ mlflow/
 ## Registration
 
 ```python
-from aeolus.tracking.registry import ModelRegistry
-from aeolus.data.sources import Flavor
+from anemoi.tracking.registry import ModelRegistry
+from anemoi.data.sources import Flavor
 
 reg = ModelRegistry("/path/to/store")
 v = reg.register("lstm", run_id="abc123",

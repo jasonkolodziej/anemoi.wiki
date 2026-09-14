@@ -1,11 +1,21 @@
 # Model Catalog
 
-Scope v2.1 §3. Seven builders, all in `src/aeolus/models/`, all returning `(module, spec)` where `spec` is a `ModelSpec` describing the I/O contract.
+Scope v2.1 §3. Seven builders, all in `src/anemoi/models/`, all returning `(module, spec)` where `spec` is a `ModelSpec` describing the I/O contract.
+
+Each architecture is personified as one of the Anemoi — the Greek wind gods (Branding Brief §2.2). The god name is the identifier used in MLflow experiments, run tags, status badges and API paths; the architecture name stays the module name. `anemoi.branding` maps between them:
+
+```python
+from anemoi.branding import god, experiment_name
+
+god("lstm").name          # 'Boreas'
+god("boreas").direction   # 'N'
+experiment_name("gnn")    # 'eurus'
+```
 
 All require the optional `torch` extra. The package imports fine without it — `models/__init__.py` uses lazy `__getattr__` so only the builder you touch pulls torch in.
 
 ```python
-from aeolus.models import build_lstm
+from anemoi.models import build_lstm
 model, spec = build_lstm(input_dim=14, hidden_dim=128)
 ```
 
@@ -13,7 +23,9 @@ model, spec = build_lstm(input_dim=14, hidden_dim=128)
 
 ## Group 1 — deterministic
 
-### LSTM / GRU — `models/lstm.py`
+### Boreas — LSTM / GRU — `models/lstm.py`
+
+*North wind. Fast, violent, first to arrive. The sprinter.* · `#06B6D4`
 
 **Role:** track and intensity time-series forecasting. The fast baseline.
 
@@ -25,7 +37,9 @@ Recurrent architectures learn smooth, physics-constrained temporal evolution fro
 
 `cell="gru"` selects the GRU variant.
 
-### CNN / U-Net / ResNet — `models/cnn.py`
+### Zephyrus — CNN / U-Net / ResNet — `models/cnn.py`
+
+*West wind. Gentle, visual, spring-like. The observer.* · `#10B981`
 
 **Role:** satellite and radar feature extraction.
 
@@ -35,7 +49,9 @@ Recurrent architectures learn smooth, physics-constrained temporal evolution fro
 
 Global average pooling at the end makes the encoder resolution-agnostic, which matters because GOES crop sizes differ between the 512 and 1024 pixel datasets.
 
-### Transformer — `models/transformer.py`
+### Notus — Transformer — `models/transformer.py`
+
+*South wind. Heavy, deliberate, sees the whole sky. The strategist.* · `#F59E0B`
 
 **Role:** global context and long-range steering.
 
@@ -43,11 +59,13 @@ Global average pooling at the end makes the encoder resolution-agnostic, which m
 - **Training input:** two-stage curriculum, ERA5 then GDAS. See [Train/Serve Consistency](Train-Serve-Consistency)
 - **Output:** track forecast, steering current identification, synoptic regime classification
 
-Self-attention captures long-range dependencies — a trough over the Great Plains affecting a Gulf storm — without the locality bias of convolutions. A learned CLS token carries the pooled state and is the latent handed to MERIDIAN, so it must summarise the synoptic regime rather than any single grid point.
+Self-attention captures long-range dependencies — a trough over the Great Plains affecting a Gulf storm — without the locality bias of convolutions. A learned CLS token carries the pooled state and is the latent handed to Anemoi-Spread, so it must summarise the synoptic regime rather than any single grid point.
 
 > **Hard rule (§3.2):** no model may consume a feature at inference time that was computed from ERA5 during training unless it has been fine-tuned or bias-corrected against the operational equivalent.
 
-### GNN — `models/gnn.py`
+### Eurus — GNN — `models/gnn.py`
+
+*East wind. Unpredictable, turbulent, inner-core specialist. The maverick.* · `#EF4444`
 
 **Role:** mesh-based physics and spatial interaction.
 
@@ -57,7 +75,9 @@ Self-attention captures long-range dependencies — a trough over the Great Plai
 
 Implemented as an interaction network with `index_add_` scatter rather than a PyTorch Geometric dependency, so the reference implementation installs with plain torch. The message/update decomposition is the standard one; swapping in PyG later is a local change.
 
-### PINN / Neural ODE — `models/pinn.py`
+### Kaikias — PINN / Neural ODE — `models/pinn.py`
+
+*Northeast wind. Rigid, constrained, unyielding. The disciplinarian.* · `#8B5CF6`
 
 **Role:** constraint and conservation enforcement.
 
@@ -78,15 +98,17 @@ The network outputs a *correction*, initialised at zero, so an untrained correct
 
 ---
 
-## Group 2 — MERIDIAN
+## Group 2 — Anemoi-Spread
 
-### Diffusion — `models/diffusion.py`
+### Skiron — Diffusion — `models/diffusion.py`
+
+*Northwest wind. Generative, spreading, mist-like. The oracle.* · `#EC4899`
 
 **Role:** ensemble generation and uncertainty quantification.
 
-- **Input:** AEOLUS latents plus structured noise
+- **Input:** Anemoi-Core latents plus structured noise
 - **Output:** 20–50 structurally diverse ensemble members
-- **In pipeline:** the MERIDIAN component
+- **In pipeline:** the Anemoi-Spread component
 
 Diffusion models learn the distribution of possible futures, not just a point estimate. Uses a cosine noise schedule, which degrades less gracelessly at low step counts than the linear schedule — and step count is a hard constraint here, since the whole ensemble must be generated inside the 13-minute stage budget.
 
@@ -98,7 +120,9 @@ Diffusion models learn the distribution of possible futures, not just a point es
 
 ## Group 3 — fusion
 
-### Fusion — `models/fusion.py`
+### Anemoi-Fusion — `models/fusion.py`
+
+*The consensus of all six. Not a god — it takes the neutral Eye colour.* · `#F8FAFC`
 
 **Role:** learned consensus over the deterministic models.
 

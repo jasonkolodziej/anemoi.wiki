@@ -17,7 +17,7 @@ Scope v2.1 §5.5, with the §5.7 dependency correction. Implemented in `training
 | **Nightly** | 02:00 UTC, **no active storms** | Diffusion-only refresh on new latents | Sequential |
 
 ```python
-from aeolus.training.triggers import evaluate_all, SeasonState
+from anemoi.training.triggers import evaluate_all, SeasonState
 jobs = evaluate_all(now, SeasonState(active_storms=("AL092026",)),
                     drifted_models=("lstm",), new_synoptic_times=600)
 ```
@@ -30,12 +30,12 @@ jobs = evaluate_all(now, SeasonState(active_storms=("AL092026",)),
 
 v2's drift trigger said: **"retrain the affected model only."** Applied to any Group 1 model, that is wrong.
 
-MERIDIAN's diffusion model and the fusion layer train on latents extracted from specific Group 1 checkpoints. Retrain an LSTM in isolation and you get a new LSTM producing latents in a different representation space, feeding a diffusion model trained to interpret the old one. **Nothing errors.** The ensemble simply becomes worse, in a way that is very hard to attribute.
+Anemoi-Spread's diffusion model and the fusion layer train on latents extracted from specific Group 1 checkpoints. Retrain an LSTM in isolation and you get a new LSTM producing latents in a different representation space, feeding a diffusion model trained to interpret the old one. **Nothing errors.** The ensemble simply becomes worse, in a way that is very hard to attribute.
 
 `expand_jobs()` applies the invalidation automatically:
 
 ```python
-from aeolus.training.triggers import on_drift
+from anemoi.training.triggers import on_drift
 on_drift("lstm")
 # [RetrainJob(model='lstm',      reason=DRIFT,   cascaded=False),
 #  RetrainJob(model='diffusion', reason=CASCADE, cascaded=True),

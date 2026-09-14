@@ -1,6 +1,6 @@
-# AEOLUS / MERIDIAN — Wiki source
+# Anemoi — Wiki source
 
-These files are the source for the GitHub wiki of the `aeolus-meridian` repository. They document **Scope v2.1** and the reference implementation.
+These files are the source for the GitHub wiki of the `anemoi` repository. They document **Scope v2.1** and the reference implementation.
 
 `README.md` (this file) is **not** a wiki page — GitHub ignores it in wiki repos. It exists for whoever clones this to edit.
 
@@ -15,8 +15,8 @@ A GitHub wiki is a separate git repository at `<repo>.wiki.git`. It must be init
 #    This initialises the wiki repo. The placeholder page is overwritten below.
 
 # 2. Clone and populate.
-git clone https://github.com/<owner>/aeolus-meridian.wiki.git
-cd aeolus-meridian.wiki
+git clone https://github.com/<owner>/anemoi.wiki.git
+cd anemoi.wiki
 
 cp /path/to/these/files/*.md .
 
@@ -37,7 +37,7 @@ Verify `_Sidebar.md` renders on the right and `_Footer.md` at the bottom. If not
 
 **Flat structure, no subdirectories.** GitHub's wiki UI does not present a folder hierarchy; navigation comes from `_Sidebar.md`.
 
-**Mermaid diagrams** are used where a diagram earns its place. GitHub wikis render fenced `mermaid` code blocks natively. The scope document's ASCII diagrams were converted; if you need the originals they are in `AEOLUS_MERIDIAN_Project_Scope_v2.1.md`.
+**Mermaid diagrams** are used where a diagram earns its place. GitHub wikis render fenced `mermaid` code blocks natively. The scope document's ASCII diagrams were converted; if you need the originals they are in `Anemoi_Project_Scope_v2.1.md`.
 
 **Special pages**
 

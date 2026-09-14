@@ -103,7 +103,7 @@ GraphCast. **[precedent]** The direct precedent for the GNN component, and speci
 **Price, I., and Coauthors, 2025:** Probabilistic weather forecasting with machine learning. *Nature*, **637**(8044), 84–90.
 [doi:10.1038/s41586-024-08252-9](https://doi.org/10.1038/s41586-024-08252-9) · [arXiv:2312.15796](https://arxiv.org/abs/2312.15796)
 
-GenCast. **[precedent] The closest published analogue to MERIDIAN** — a conditional diffusion model generating weather ensembles, and <cite index="53-1">the first probabilistic ML weather model to significantly outperform ECMWF's ENS at high resolution</cite>.
+GenCast. **[precedent] The closest published analogue to Anemoi-Spread** — a conditional diffusion model generating weather ensembles, and <cite index="53-1">the first probabilistic ML weather model to significantly outperform ECMWF's ENS at high resolution</cite>.
 
 **It is also independent validation of the entire §4.6 train/serve policy.** GenCast was trained on ERA5, and <cite index="53-1">has since been fine-tuned on operationally available HRES-fc0 data as part of Google's WeatherNext family of operational models</cite> — the released repository <cite index="56-1">provides download links for both ERA5 and operational versions of the model weights</cite>.
 
@@ -118,14 +118,14 @@ That is exactly the Stage A / Stage B structure, arrived at independently by a t
 
 **[precedent — and the principled fix for the diffusion budget]**
 
-MERIDIAN's 13-minute stage budget is the binding constraint on ensemble size, and it is why [load shedding](Inference-Cycle) exists: when the cycle starts late, members get dropped. That is a blunt instrument — it trades tail resolution for punctuality.
+Anemoi-Spread's 13-minute stage budget is the binding constraint on ensemble size, and it is why [load shedding](Inference-Cycle) exists: when the cycle starts late, members get dropped. That is a blunt instrument — it trades tail resolution for punctuality.
 
 Consistency models are the alternative. They (cite index="143-1">generate high-quality samples by directly mapping noise to data, supporting fast one-step generation by design while still allowing multistep sampling to trade compute for sample quality</cite>. Two properties matter here:
 
 - **One-step generation collapses the sampling cost**, which is what the cosine-schedule step count in `build_diffusion` is currently trading against quality.
 - **Multistep sampling is still available**, so quality can be dialled up when the schedule permits — a *graded* response to time pressure rather than a binary shed.
 
-A consistency model can also be **distilled from a trained diffusion model**, so this need not be an architectural commitment made up front. Train MERIDIAN as a diffusion model, distil for the operational path if the budget binds.
+A consistency model can also be **distilled from a trained diffusion model**, so this need not be an architectural commitment made up front. Train Anemoi-Spread as a diffusion model, distil for the operational path if the budget binds.
 
 Prior art exists for weather specifically: **Stock, J., T. Arcomano, and R. Kotamarthi, 2025:** SWIFT: An autoregressive consistency model for efficient weather forecasting. [arXiv:2509.25631](https://arxiv.org/abs/2509.25631)
 
@@ -155,7 +155,7 @@ Original CRPS: **Matheson, J. E., and R. L. Winkler, 1976:** Scoring rules for c
 **Hamill, T. M., 2001:** Interpretation of rank histograms for verifying ensemble forecasts. *Monthly Weather Review*, **129**(3), 550–560.
 [doi:10.1175/1520-0493(2001)129<0550:IORHFV>2.0.CO;2](https://doi.org/10.1175/1520-0493(2001)129%3C0550:IORHFV%3E2.0.CO;2)
 
-**[implemented]** `metrics.probabilistic.rank_histogram`. **Read this before drawing conclusions from one.** Its central point is that a U-shaped histogram does not uniquely indicate underdispersion — observation error and conditional biases produce the same signature. Since underdispersion is the failure mode MERIDIAN is most likely to exhibit, this is the paper that stops the diagnostic being over-read.
+**[implemented]** `metrics.probabilistic.rank_histogram`. **Read this before drawing conclusions from one.** Its central point is that a U-shaped histogram does not uniquely indicate underdispersion — observation error and conditional biases produce the same signature. Since underdispersion is the failure mode Anemoi-Spread is most likely to exhibit, this is the paper that stops the diagnostic being over-read.
 
 **Hersbach, H., 2000:** Decomposition of the continuous ranked probability score for ensemble prediction systems. *Weather and Forecasting*, **15**(5), 559–570.
 [doi:10.1175/1520-0434(2000)015<0559:DOTCRP>2.0.CO;2](https://doi.org/10.1175/1520-0434(2000)015%3C0559:DOTCRP%3E2.0.CO;2)
@@ -193,7 +193,7 @@ A follow-up sharpens it further: **Emanuel, K., and F. Zhang, 2017:** The role o
 **Gall, R., J. Franklin, F. Marks, E. N. Rappaport, and F. Toepfer, 2013:** The Hurricane Forecast Improvement Project. *Bulletin of the American Meteorological Society*, **94**(3), 329–343.
 [doi:10.1175/BAMS-D-12-00071.1](https://doi.org/10.1175/BAMS-D-12-00071.1)
 
-**[precedent]** The HFIP program paper — the actual "HFIP overview" citation, distinct from DeMaria (2014), which is the guidance-assessment paper. HFIP set the error-reduction goals against which any new forecast system is implicitly measured, and its structure (a defined baseline, staged reduction targets, a stream for operational transition) is a reasonable template for how AEOLUS should present its own claims.
+**[precedent]** The HFIP program paper — the actual "HFIP overview" citation, distinct from DeMaria (2014), which is the guidance-assessment paper. HFIP set the error-reduction goals against which any new forecast system is implicitly measured, and its structure (a defined baseline, staged reduction targets, a stream for operational transition) is a reasonable template for how Anemoi-Core should present its own claims.
 
 Also useful: **DeMaria, M., J. L. Franklin, M. J. Onderlinde, and J. Kaplan, 2021:** Operational forecasting of tropical cyclone rapid intensification at the National Hurricane Center. *Atmosphere*, **12**(6), 683. [doi:10.3390/atmos12060683](https://doi.org/10.3390/atmos12060683) — the RI-specific verification record, and the right yardstick for the RI flag rather than a raw hit rate.
 
@@ -248,7 +248,7 @@ Three real 2025 papers sit near that description, and the intended one is probab
 
 - **Zhang, G., M. Rao, J. Yuval, and M. Zhao, 2025:** Advancing seasonal prediction of tropical cyclone activity with a hybrid AI-physics climate model. *Environmental Research Letters*, **20**(9), 094031. [doi:10.1088/1748-9326/adf864](https://doi.org/10.1088/1748-9326/adf864) — matches the author and year, but it is NeuralGCM applied to *seasonal TC activity*, not intensity forecasting with ocean coupling.
 - **Lai, and Coauthors, 2025:** Towards skillful tropical cyclone forecasting by AI-model-driven high-resolution regional coupled model. *Meteorological Applications*. [doi:10.1002/met.70109](https://doi.org/10.1002/met.70109) — matches the *description* closely: Pangu-Weather and AIFS driving the atmosphere–ocean–wave coupled UWIN-CM, with (cite index="113-1">a 34% reduction in track error and 20% reduction in intensity error compared with the IFS-driven configuration</cite>.
-- **FuXi-TC, 2025:** [arXiv:2508.16168](https://arxiv.org/abs/2508.16168) — a diffusion framework for TC forecasts on a coupled ocean–atmosphere base model, where (cite index="154-1">explicit modeling of ocean feedback processes such as sea surface heat fluxes improves the representation of air–sea interactions</cite>. Architecturally the closest published analogue to AEOLUS+MERIDIAN as a whole.
+- **FuXi-TC, 2025:** [arXiv:2508.16168](https://arxiv.org/abs/2508.16168) — a diffusion framework for TC forecasts on a coupled ocean–atmosphere base model, where (cite index="154-1">explicit modeling of ocean feedback processes such as sea surface heat fluxes improves the representation of air–sea interactions</cite>. Architecturally the closest published analogue to Anemoi-Core+Anemoi-Spread as a whole.
 
 Whichever was meant, the theme is worth taking seriously: **the implementation currently treats SST and OHC as static daily inputs persisted from the previous day.** A storm's own cold wake is a first-order intensity feedback and it is not represented anywhere in the feature set. See [Roadmap](Roadmap).
 

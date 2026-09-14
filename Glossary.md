@@ -8,15 +8,31 @@ Scope v2.1 Appendix A, extended with terms introduced by the implementation.
 
 | Term | Definition |
 |---|---|
-| **AEOLUS** | Deterministic hurricane forecast engine — track and intensity - Named for the Greek god of the winds. |
-| **MERIDIAN** | Probabilistic ensemble generator using diffusion models - Named for the longitudinal lines that connect the world's weather observing networks. |
+| **Anemoi** | The platform. Named for the Greek wind gods — the many winds that produce one forecast. |
+| **Anemoi-Core** | Deterministic engine: the five Group 1 models fused into one track and intensity forecast |
+| **Anemoi-Spread** | Probabilistic ensemble generator (Skiron diffusion) — the cone, intensity PDF, landfall probability and RI flag |
+| **Anemoi-Fusion** | The consensus weighting layer that blends Group 1 by rolling validation skill |
 | **Group 1** | The five independent deterministic models: LSTM, CNN, Transformer, GNN, PINN |
-| **Group 2** | Diffusion (MERIDIAN) — depends on Group 1 latents |
+| **Group 2** | Diffusion (Anemoi-Spread) — depends on Group 1 latents |
 | **Group 3** | Fusion consensus model — depends on Group 1 latents |
 | **Latent signature** | Deterministic hash of a Group 1 version set, e.g. `lstmv3-cnnv2-...`. Pinning refuses a set whose derived models disagree with it |
 | **Model set** | A coherent pinned collection of all seven models. Production runs a set, not individual models |
 
-> **Analogy:** AEOLUS is the car. MERIDIAN is the engine.
+> **Analogy:** Anemoi-Core answers *where will it go?* Anemoi-Spread answers *how sure are we?* Neither is useful to a decision-maker without the other.
+
+## The Anemoi
+
+Branding Brief §2.2. Each architecture is personified as a wind god; the god name is the identifier used in MLflow experiments, run tags and status badges. `anemoi.branding` maps between god and architecture.
+
+| God | Direction | Architecture | Module | Character |
+|---|---|---|---|---|
+| **Boreas** | N | LSTM / GRU | Anemoi-Core | Fast, violent, first to arrive. The sprinter |
+| **Notus** | S | Transformer | Anemoi-Core | Heavy, deliberate, sees the whole sky. The strategist |
+| **Eurus** | E | GNN | Anemoi-Core | Unpredictable, turbulent, inner-core specialist. The maverick |
+| **Zephyrus** | W | CNN / ViT | Anemoi-Core | Gentle, visual, spring-like. The observer |
+| **Kaikias** | NE | PINN / Neural ODE | Anemoi-Core | Rigid, constrained, unyielding. The disciplinarian |
+| **Skiron** | NW | Diffusion | Anemoi-Spread | Generative, spreading, mist-like. The oracle |
+| **Euronotus** / **Lips** | SE / SW | — | — | Structural winds. They close the eight-point rose in the logo and radial layouts; they are never assigned to a model, so any colour on data maps to exactly one model (§5.3) |
 
 ## Data and Organizations
 
@@ -103,7 +119,7 @@ Scope v2.1 Appendix A, extended with terms introduced by the implementation.
 | **PINN** | Physics-Informed Neural Network. Here, a zero-initialised residual corrector |
 | **GNN** | Graph Neural Network. Message passing over an irregular mesh |
 | **Diffusion model** | Generative model learning a distribution of futures by iterative denoising |
-| **Latent** | Pooled internal representation extracted from a trained model, used to condition MERIDIAN and fusion |
+| **Latent** | Pooled internal representation extracted from a trained model, used to condition Anemoi-Spread and fusion |
 | **Neural ODE** | Continuous-depth network parameterising a derivative |
 
 ## Infrastructure

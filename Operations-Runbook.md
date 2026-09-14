@@ -24,7 +24,7 @@ Every cycle is gated on its working fix and delivers **at least 30 minutes befor
 | Time (UTC) | Activity |
 |---|---|
 | ~00:45–01:00 | 00Z working fix received; 00Z cycle runs using **18Z NWP valid 00Z** |
-| ~01:45–02:30 | **00Z AEOLUS + MERIDIAN products out** (before the 03Z advisory) |
+| ~01:45–02:30 | **00Z Anemoi-Core + Anemoi-Spread products out** (before the 03Z advisory) |
 | ~03:45 | 00Z GDAS/GFS lands → staged for the 06Z cycle |
 | ~06:45–07:00 | 06Z cycle runs using **00Z NWP valid 06Z** |
 | ~07:45–08:30 | **06Z products out** (before the 09Z advisory) |
@@ -42,8 +42,8 @@ Note the staging pattern: each NWP cycle lands mid-way through the *following* f
 Inspect any day's real timeline:
 
 ```bash
-uv run aeolus schedule 2026-08-06
-uv run aeolus schedule 2026-08-06 --worst-case
+uv run anemoi schedule 2026-08-06
+uv run anemoi schedule 2026-08-06 --worst-case
 ```
 
 ---
@@ -69,7 +69,7 @@ Add to these from the v2.1 monitoring layer:
 
 §10.3.
 
-- **Storm analyst review.** For Category 3+ hurricanes, a human meteorologist reviews AEOLUS/MERIDIAN output before public dissemination.
+- **Storm analyst review.** For Category 3+ hurricanes, a human meteorologist reviews Anemoi output before public dissemination.
 - **Failure mode logging.** Every significant forecast miss triggers a post-mortem document linked to the MLflow run, identifying whether the error was data, model or physics related.
 
 The post-mortem requirement is why [run tagging](Experiment-Tracking) is validated rather than optional — an untagged run cannot be found again when you need it most.

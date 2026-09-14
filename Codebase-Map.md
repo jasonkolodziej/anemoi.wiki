@@ -1,13 +1,14 @@
 # Codebase Map
 
-Reference implementation `aeolus-meridian` v2.1.0. Roughly 7,400 lines across source and tests. `src` layout, package `aeolus`.
+Reference implementation `anemoi` v2.1.0. Roughly 7,400 lines across source and tests. `src` layout, package `anemoi`.
 
 ```
-src/aeolus/
+src/anemoi/
 ├── __init__.py           version, Flavor, Role, cycle_label, select_nwp_cycle
 ├── time_utils.py         synoptic arithmetic; the t−6 NWP selection rule
 ├── geo.py                great-circle distance, bearings, cross/along-track
 ├── cli.py                schedule / sources / cycle / splits
+├── branding.py           wind-god registry: god <-> architecture, colours, modules
 ├── data/
 │   ├── sources.py        source registry with latency + role; operational guard
 │   ├── besttrack.py      working vs final tracks; Stage B noise emulator
@@ -18,7 +19,7 @@ src/aeolus/
 ├── models/
 │   ├── base.py           lazy require_torch(), ModelSpec, DEFAULT_LEADS
 │   ├── lstm.py cnn.py transformer.py gnn.py pinn.py
-│   ├── diffusion.py      MERIDIAN, cosine schedule, sample()
+│   ├── diffusion.py      Anemoi-Spread, cosine schedule, sample()
 │   └── fusion.py         context-conditioned consensus with a weight floor
 ├── training/
 │   ├── curriculum.py     Stage A/B; assert_deployable
@@ -59,6 +60,7 @@ Also at the repo root: `configs/` (three YAML files, see [Configuration Referenc
 | `Normalizer` | `data.features` | Flavor-locked standardisation |
 | `Split`, `SplitAssignment` | `data.splits` | Storm-wise split membership |
 | `ModelSpec` | `models.base` | Architecture-independent I/O contract |
+| `WindGod`, `GODS`, `god()` | `branding` | Sub-brand registry; architecture <-> god name and colour |
 | `StageSpec`, `Curriculum`, `CurriculumRun` | `training.curriculum` | Two-stage training |
 | `MetricSet`, `Threshold`, `TestSetBudget` | `training.promotion` | Promotion gating |
 | `Mode`, `Task`, `Wave`, `Schedule` | `training.orchestrator` | Wave scheduling |
@@ -66,8 +68,8 @@ Also at the repo root: `configs/` (three YAML files, see [Configuration Referenc
 | `RunTags` | `tracking.tags` | Validated MLflow tags |
 | `ModelRegistry`, `ModelVersion`, `Stage` | `tracking.registry` | Versioning and pinning |
 | `StageBudget`, `CyclePlan`, `ScheduledStage` | `inference.scheduler` | Cycle timeline |
-| `DeterministicForecast`, `CycleOutput` | `inference.cycle` | AEOLUS output and payload |
-| `EnsembleMember`, `ConeSegment`, `ForecastProducts` | `inference.postprocess` | MERIDIAN products |
+| `DeterministicForecast`, `CycleOutput` | `inference.cycle` | Anemoi-Core output and payload |
+| `EnsembleMember`, `ConeSegment`, `ForecastProducts` | `inference.postprocess` | Anemoi-Spread products |
 | `SkewSample`, `SkewMonitor`, `SkewReport` | `monitoring.skew` | Paired audit |
 | `ReferenceDistribution`, `DriftReport` | `monitoring.drift` | Drift detection |
 | `VerificationPair`, `LeadTimeStats` | `metrics.track` | Scoring |
@@ -97,11 +99,11 @@ Every one names the section it enforces, so a stack trace points at the policy.
 
 ## Import cost
 
-`import aeolus` pulls in numpy and pyyaml only. `models/__init__.py` uses lazy `__getattr__`, so torch is imported only when you actually call a builder:
+`import anemoi` pulls in numpy and pyyaml only. `models/__init__.py` uses lazy `__getattr__`, so torch is imported only when you actually call a builder:
 
 ```python
-import aeolus                       # no torch
-from aeolus.models import build_lstm  # still no torch — resolved lazily
+import anemoi                       # no torch
+from anemoi.models import build_lstm  # still no torch — resolved lazily
 model, spec = build_lstm()            # torch imported here
 ```
 

@@ -11,7 +11,7 @@ Lead times verified: **12, 24, 36, 48, 72, 96, 120 h**.
 ## Deterministic
 
 ```python
-from aeolus.metrics.track import verify, to_metric_dict
+from anemoi.metrics.track import verify, to_metric_dict
 stats = verify(pairs)              # dict[lead_hours, LeadTimeStats]
 to_metric_dict(stats)              # flattened to MLflow metric names
 ```
@@ -47,7 +47,7 @@ Tests whether a difference in forecast accuracy is statistically significant. A 
 
 ---
 
-## Probabilistic — MERIDIAN
+## Probabilistic — Anemoi-Spread
 
 ### CRPS
 

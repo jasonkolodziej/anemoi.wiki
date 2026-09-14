@@ -1,6 +1,6 @@
 # Data Sources
 
-Scope v2.1 §4.1. Implemented as `src/aeolus/data/sources.py`.
+Scope v2.1 §4.1. Implemented as `src/anemoi/data/sources.py`.
 
 Every source carries an explicit **real-time latency** and a **role**. The inference schedule is derived from the latency column, not from assumed availability — that derivation is what v2 got wrong. See [Inference Cycle](Inference-Cycle).
 
@@ -17,7 +17,7 @@ The role is load-bearing, not documentation. `operational_sources()` is what the
 | `LABELS_ONLY` | Supervision targets and verification. **Never** a model input |
 
 ```python
-from aeolus.data import sources
+from anemoi.data import sources
 sources.assert_not_operational("era5")
 # OperationalUseError: source 'era5' has role 'pretrain_only' and must not be
 # read during a forecast cycle (Scope v2.1 §4.6). Use the operational
@@ -63,7 +63,7 @@ A model trained on final-quality history and served working-quality history has 
 Enforcement lives in `data/besttrack.py`:
 
 ```python
-from aeolus.data.besttrack import assert_input_safe
+from anemoi.data.besttrack import assert_input_safe
 assert_input_safe(fixes)   # raises if any fix has quality FINAL
 ```
 

@@ -2,7 +2,7 @@
 
 Scope v2.1 §2.
 
-AEOLUS produces a single deterministic track and intensity forecast by fusing six model families. MERIDIAN conditions a diffusion model on AEOLUS latents to generate a structurally diverse ensemble, from which the public products are derived.
+Anemoi-Core produces a single deterministic track and intensity forecast by fusing six model families. Anemoi-Spread conditions a diffusion model on Anemoi-Core latents to generate a structurally diverse ensemble, from which the public products are derived.
 
 The differentiator is not any one architecture. It is **model diversity plus physics regularisation plus generative ensembles** — six architectures each optimised for a distinct prediction modality, a PINN layer preventing physically implausible output, and a diffusion generator producing genuinely different scenarios rather than perturbed initial conditions.
 
@@ -32,8 +32,8 @@ flowchart TD
     CNN --> FU
     FU[Fusion / consensus<br/>weighted, context-conditioned]
     FU --> PINN[PINN corrector<br/>conservation constraints]
-    PINN --> AE[AEOLUS<br/>deterministic best guess]
-    AE --> MER[MERIDIAN diffusion<br/>20–50 ensemble members]
+    PINN --> AE[Anemoi-Core<br/>deterministic best guess]
+    AE --> MER[Anemoi-Spread diffusion<br/>20–50 ensemble members]
     MER --> POST[Post-processing]
     POST --> OUT[Cone · intensity PDF ·<br/>landfall prob · RI flag]
 ```
@@ -47,8 +47,8 @@ flowchart TD
 | **Ingestion** | Fetch, checksum, land in the raw lake | `data/sources`, `data/availability` |
 | **Preprocessing** | Regrid, storm-relative extraction, derived features | `data/features` |
 | **Deterministic models** | Group 1: LSTM, CNN, Transformer, GNN, PINN | `models/*` |
-| **Fusion** | Weighted consensus into the AEOLUS best guess | `models/fusion`, `inference/cycle` |
-| **Ensemble** | MERIDIAN diffusion over AEOLUS latents | `models/diffusion` |
+| **Fusion** | Weighted consensus into the Anemoi-Core best guess | `models/fusion`, `inference/cycle` |
+| **Ensemble** | Anemoi-Spread diffusion over Anemoi-Core latents | `models/diffusion` |
 | **Post-processing** | Cone, PDFs, landfall, RI | `inference/postprocess` |
 | **Orchestration** | Cycle timing, gating, degraded modes | `inference/scheduler`, `inference/cycle` |
 | **Training** | Curriculum, waves, triggers, promotion | `training/*` |
@@ -70,7 +70,7 @@ v2 had defects in exactly those boundaries — same-cycle GFS that does not exis
 
 **Cycle `t` consumes the `t−6` NWP cycle.** GFS 0.25° publishes ~3.5–4 hours after its cycle time. The cycle named `t` does not exist at `t`. See [Inference Cycle](Inference-Cycle).
 
-**MERIDIAN and fusion train on Group 1 latents.** Retraining any Group 1 model in isolation leaves them conditioned on a representation space that no longer exists. See [Model Registry](Model-Registry).
+**Anemoi-Spread and fusion train on Group 1 latents.** Retraining any Group 1 model in isolation leaves them conditioned on a representation space that no longer exists. See [Model Registry](Model-Registry).
 
 ---
 

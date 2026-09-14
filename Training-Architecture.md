@@ -39,7 +39,7 @@ flowchart LR
 Requires a minimum of 5 GPU workers for Group 1, or Kubernetes GPU scheduling. Full cycle completes in roughly 1.5× the longest single model.
 
 ```python
-from aeolus.training.orchestrator import Mode, build_schedule, validate_schedule
+from anemoi.training.orchestrator import Mode, build_schedule, validate_schedule
 schedule = build_schedule(Mode.PARALLEL)
 validate_schedule(schedule)   # every dependency resolves in an earlier wave
 schedule.peak_gpus            # 5
@@ -50,7 +50,7 @@ schedule.total_hours_high     # worst-case wall clock
 
 ## Latent generation is an explicit wave
 
-§5.7. MERIDIAN's diffusion model and the fusion layer do not train on raw data. They train on **latents extracted from specific Group 1 checkpoints**.
+§5.7. Anemoi-Spread's diffusion model and the fusion layer do not train on raw data. They train on **latents extracted from specific Group 1 checkpoints**.
 
 ```
 Group 1 completion ──┬──► Latent encoder ──► Diffusion training dataset (Zarr)

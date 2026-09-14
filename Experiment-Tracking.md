@@ -25,8 +25,8 @@ Tags are **validated**, not free-form. An untagged or mistagged run is one that 
 The two v2.1 additions are what make the train/serve policy auditable after the fact. Without `input_flavor` you cannot tell from the tracking store whether a given set of weights ever saw the operational distribution.
 
 ```python
-from aeolus.tracking.tags import RunTags, Trigger, ExecutionMode, validate
-from aeolus.data.sources import Flavor
+from anemoi.tracking.tags import RunTags, Trigger, ExecutionMode, validate
+from anemoi.data.sources import Flavor
 
 tags = RunTags(
     model_type="lstm",
@@ -65,7 +65,7 @@ Deterministic verification, per lead time (12/24/36/48/72/96/120 h) — produced
 
 - `skew_track_delta_nm_48h`, `skew_intensity_delta_kt_48h` — the paired ERA5T-vs-GDAS audit. See [Monitoring](Monitoring).
 
-### MERIDIAN-specific
+### Anemoi-Spread-specific
 
 `ensemble_spread_{lead}h_nm`, `crps_{lead}h`, `brier_score_landfall`, `reliability_diagram_auc`
 
