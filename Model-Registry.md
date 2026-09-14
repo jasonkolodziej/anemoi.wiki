@@ -8,6 +8,8 @@ MLflow is the intended backend. When it is absent or unreachable the registry de
 
 ## Experiment organisation
 
+One experiment per wind god ([Branding and Naming](Branding)).
+
 ```
 mlflow/
 ├── experiments/

@@ -3,6 +3,7 @@
 **Concepts**
 - [System Architecture](System-Architecture)
 - [Model Catalog](Model-Catalog)
+- [Branding and Naming](Branding)
 - [Glossary](Glossary)
 
 **Data**

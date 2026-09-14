@@ -1,5 +1,7 @@
 # Experiment Tracking
 
+Experiment and run names follow the wind-god convention — see [Branding and Naming](Branding).
+
 Scope v2.1 §7.2–7.3. Implemented in `tracking/tags.py`.
 
 Tags are **validated**, not free-form. An untagged or mistagged run is one that cannot be found again when a forecast goes wrong, and the §10.3 post-mortem requirement depends on every run being locatable.

@@ -123,6 +123,22 @@ Against a 45–55 nm baseline, a production threshold of 90 nm would admit a sys
 
 ---
 
+## Implementation → rebrand
+
+### 14. Two product names for one platform — *naming*
+
+**Defect.** "AEOLUS / MERIDIAN" named two engines and no platform. Every sentence had to carry both names or pick one and mislead; the package was `aeolus`, the project `aeolus-meridian`, and the ensemble generator was named after lines of longitude, which describes nothing it does. There was no word for the whole system.
+
+**Fix.** The platform is **Anemoi** — the Greek wind gods, many winds producing one forecast. The engines become modules of it: `AEOLUS` → **Anemoi-Core**, `MERIDIAN` → **Anemoi-Spread**, the consensus layer → **Anemoi-Fusion**. Each model architecture is personified as one of the six wind gods, and that god name — not the architecture — is the identifier in MLflow experiments, run tags, status badges and API paths.
+
+**Enforced by** `anemoi.branding` (the single god ↔ architecture mapping), `tests/test_branding.py`. Package renamed `aeolus` → `anemoi`; CLI `aeolus` → `anemoi`; MLflow experiments `aeolus_lstm/` → `boreas/`, `meridian_diffusion/` → `skiron/`, and so on.
+
+**Why the mapping lives in code.** The god names are not decoration — they appear in experiment names that post-mortems search on. A naming convention that exists only in documentation drifts silently; `branding.god()` raises `KeyError` on an unknown name rather than guessing, so a typo fails at the point of use instead of producing an unfindable run.
+
+**Migration note.** Anything importing `aeolus.*` or invoking the `aeolus` CLI breaks on upgrade. There is deliberately no compatibility shim: the rename happened before external consumers existed, and a shim would have kept both names alive in documentation indefinitely.
+
+---
+
 ## Design decisions worth stating
 
 Not corrections — choices made during implementation that a future reader might otherwise second-guess.
@@ -139,4 +155,4 @@ Not corrections — choices made during implementation that a future reader migh
 
 ---
 
-Related: [References](References) · [Train/Serve Consistency](Train-Serve-Consistency) · [Inference Cycle](Inference-Cycle) · [Roadmap](Roadmap)
+Related: [Branding and Naming](Branding) · [References](References) · [Train/Serve Consistency](Train-Serve-Consistency) · [Inference Cycle](Inference-Cycle) · [Roadmap](Roadmap)

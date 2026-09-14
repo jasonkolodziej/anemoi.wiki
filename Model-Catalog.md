@@ -2,7 +2,7 @@
 
 Scope v2.1 §3. Seven builders, all in `src/anemoi/models/`, all returning `(module, spec)` where `spec` is a `ModelSpec` describing the I/O contract.
 
-Each architecture is personified as one of the Anemoi — the Greek wind gods (Branding Brief §2.2). The god name is the identifier used in MLflow experiments, run tags, status badges and API paths; the architecture name stays the module name. `anemoi.branding` maps between them:
+Each architecture is personified as one of the Anemoi — the Greek wind gods (see [Branding and Naming](Branding)). The god name is the identifier used in MLflow experiments, run tags, status badges and API paths; the architecture name stays the module name. `anemoi.branding` maps between them:
 
 ```python
 from anemoi.branding import god, experiment_name

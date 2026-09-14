@@ -1,6 +1,8 @@
 # Anemoi
 
-**Anemoi-Core** is a deterministic hurricane forecast engine. **Anemoi-Spread** is its probabilistic ensemble generator. Together they fuse six model architectures into track and intensity forecasts, plus the cone, intensity PDF, landfall probability and rapid-intensification flag derived from the ensemble.
+**Anemoi** — *many winds, one forecast* — is a hurricane forecast platform at [anemoi.systems](https://anemoi.systems).
+
+Six model architectures each read the storm differently. **Anemoi-Core** fuses five of them into a deterministic track and intensity forecast; **Anemoi-Spread** generates the ensemble behind the cone, intensity PDF, landfall probability and rapid-intensification flag. Each architecture carries the name of a Greek wind god — see [Branding and Naming](Branding).
 
 This wiki documents **Scope v2.1** and the reference implementation built against it.
 
@@ -17,6 +19,7 @@ This wiki documents **Scope v2.1** and the reference implementation built agains
 | Know why v2.1 exists | [Train/Serve Consistency](Train-Serve-Consistency) |
 | Understand cycle timing | [Inference Cycle](Inference-Cycle) |
 | Find a module | [Codebase Map](Codebase-Map) |
+| Know what to call something | [Branding and Naming](Branding) |
 | See what changed from v2 | [Decision Log](Decision-Log) |
 
 ---

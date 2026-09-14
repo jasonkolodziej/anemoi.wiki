@@ -22,7 +22,7 @@ Scope v2.1 Appendix A, extended with terms introduced by the implementation.
 
 ## The Anemoi
 
-Branding Brief §2.2. Each architecture is personified as a wind god; the god name is the identifier used in MLflow experiments, run tags and status badges. `anemoi.branding` maps between god and architecture.
+See [Branding and Naming](Branding) for the full system. Each architecture is personified as a wind god; the god name is the identifier used in MLflow experiments, run tags and status badges. `anemoi.branding` maps between god and architecture.
 
 | God | Direction | Architecture | Module | Character |
 |---|---|---|---|---|
