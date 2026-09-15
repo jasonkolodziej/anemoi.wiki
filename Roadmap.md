@@ -98,7 +98,7 @@ For the 2026 season NHC is issuing an **experimental cone built from ellipses ra
 - **Cone radii into YAML.** `CLIMATOLOGICAL_CONE_NM` lives in `postprocess.py`; it is seasonal data and belongs in config.
 - ~~**Per-storm aggregation for Diebold–Mariano.**~~ Done — `metrics.track.aggregate_by_storm()`. The DM test uses a lag-0 variance estimate valid only for independent cases; Coroneo & Iacone (2024) show that with dependent losses it loses power entirely and can reject a correct null. Nothing in the code can *detect* dependence, so calling the helper remains the analyst's responsibility.
 - **PyTorch Geometric.** The GNN uses `index_add_` scatter to avoid the dependency. Swapping in PyG is a local change if the mesh grows.
-- **Great Expectations gates.** Named in the scope, not implemented. The data quality gate between raw lake and processed lake is currently a gap.
+- **Great Expectations gates.** `data/ingestion.py` has the gate's shape — `QCCheck` protocol, `run_qc_gate()`, pass/warn/fail severities — but the default checks (`ChecksumCheck`, `NonEmptyCheck`) are structural, not the distributional rules GE/Pandera would add. Swapping in real checks is additive against the existing contract.
 
 ---
 

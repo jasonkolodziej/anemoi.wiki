@@ -31,6 +31,10 @@ flowchart TD
 - **Backfill-aware.** Historical reanalysis requests batched to respect CDS rate limits (4 concurrent jobs).
 - **Checksum validation.** Every file MD5-verified against provider metadata before lake storage.
 
+**Implemented in `data/ingestion.py`:** the fetch -> QC gate -> lake-write pipeline as protocols (`Fetcher`, `QCCheck`, `LakeWriter`), a reference `LocalLakeWriter`, and two structural checks (`ChecksumCheck`, `NonEmptyCheck`). `ingest_cycle_inputs()` consumes `AvailabilityOracle`'s resolved cycle and only fetches sources already reported as published.
+
+> **Not yet implemented.** Concrete `Fetcher`s for NHC ATCF, Copernicus CDS, NOAA NOMADS, AWS Open Data, NDBC, or the NOAA/AFRC dropsonde feed — the orchestrator box and the five provider arrows above are still the target, not the current state. The QC gate's default checks are structural, not the distributional rules GE/Pandera would add. The lake is a local filesystem, not yet Cloudflare R2 / ZFS NAS.
+
 ---
 
 ## Preprocessing
