@@ -21,6 +21,7 @@ This wiki documents **Scope v2.1** and the reference implementation built agains
 | Find a module | [Codebase Map](Codebase-Map) |
 | Know what to call something | [Branding and Naming](Branding) |
 | See what changed from v2 | [Decision Log](Decision-Log) |
+| Call Anemoi-API | [API](API) |
 
 ---
 
@@ -91,7 +92,7 @@ Both are places where the arithmetic did not agree with the scope text. Details 
 [Inference Cycle](Inference-Cycle) · [Degraded Modes](Degraded-Modes) · [Operations Runbook](Operations-Runbook) · [Monitoring](Monitoring) · [Verification Metrics](Verification-Metrics) · [Storage and Versioning](Storage-and-Versioning)
 
 **Development**
-[Getting Started](Getting-Started) · [Codebase Map](Codebase-Map) · [Configuration Reference](Configuration-Reference) · [Testing](Testing)
+[Getting Started](Getting-Started) · [Codebase Map](Codebase-Map) · [Configuration Reference](Configuration-Reference) · [Testing](Testing) · [API](API)
 
 **Project**
 [References](References) · [Decision Log](Decision-Log) · [Roadmap](Roadmap)

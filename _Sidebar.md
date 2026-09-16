@@ -30,6 +30,7 @@
 - [Codebase Map](Codebase-Map)
 - [Configuration Reference](Configuration-Reference)
 - [Testing](Testing)
+- [API](API)
 
 **Project**
 - [References](References)
