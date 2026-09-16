@@ -135,6 +135,28 @@ The generator applies a deliberate **GDAS-vs-ERA5 offset** (`GDAS_BIAS`: wind +1
 
 ---
 
+## Real gridded fields: ERA5 and GDAS/GFS
+
+`anemoi.data.real_gridded` reads real analysis fields for both flavors — a different source format for each, because that's what's actually publicly available per source, not a design choice:
+
+```python
+from anemoi.data.real_gridded import open_era5, era5_to_gridded_fields
+ds = open_era5(valid_time)                                   # Zarr, anonymous GCS
+fields = era5_to_gridded_fields(ds, center_lat, center_lon)   # -> GriddedFields
+
+from anemoi.data.real_gridded import fetch_gdas_grib2_fields, gdas_to_gridded_fields
+messages = fetch_gdas_grib2_fields(valid_time)                          # byte-range GRIB2
+fields = gdas_to_gridded_fields(messages, center_lat, center_lon, valid_time)
+```
+
+**ERA5** reads Google's ARCO-ERA5 Zarr store directly — anonymous, no CDS account, no rate limit, no GRIB parsing. **GDAS/GFS** has no equivalent public pressure-level Zarr (checked before building this: dynamical.org's GFS Icechunk/Zarr stores exist but are surface/near-surface only — no 200/500/700/850 mb fields), so it byte-range fetches only the ~7 needed GRIB2 messages from NOAA's AWS Open Data mirror using the `.idx` sidecar, rather than the full ~450 MB file. See [Data Sources](Data-Sources) for the source-by-source reasoning.
+
+Neither source has OHC; GDAS's atmospheric GRIB2 file additionally has no SST. Both are named placeholder constants (`OHC_PLACEHOLDER_KJ_CM2`, `GDAS_SST_PLACEHOLDER_C`), documented in the function docstrings, not silent approximations.
+
+**Optional extra:** `uv sync --extra gridded` (xarray, zarr, gcsfs, eccodes, requests — all pure-Python wheels, no system `eccodes` install needed). **Not yet wired as the default source** for the CLI/API/demo, matching HURDAT2/ATCF/satellite's scope below — `data/synthetic.py` remains the default. Network-touching tests are opt-in (`ANEMOI_RUN_NETWORK_TESTS=1`), so the default suite stays offline.
+
+---
+
 ## Real storm archive: HURDAT2
 
 `anemoi.data.hurdat2.parse_hurdat2(text)` parses the public NHC HURDAT2 format into `TrackQuality.FINAL` `Track` objects — the same contract `data/synthetic.py` produces, so it is a drop-in replacement for the archive-generation role, not a new pipeline stage:

@@ -12,7 +12,7 @@ The first production task. Interfaces to satisfy: `GriddedFields`, `Track`, `Ava
 |---|---|---|
 | Storm archive | Parser done (`data.hurdat2.parse_hurdat2`), not yet wired as the default source | Point the CLI/API/demo at a real HURDAT2 file instead of `data.synthetic` |
 | Working track | Parsers done (`data.atcf.parse_bdeck`, `parse_tcvitals`); `recalibrate_from_pairs` demonstrated on real-format parsed pairs | Point at a real archive; recalibrate Stage B's defaults from it |
-| Gridded fields | Synthetic, dual-flavor | GRIB2 readers for GDAS/GFS and ERA5 → `GriddedFields` |
+| Gridded fields | Real readers done (`data.real_gridded`): ERA5 via public Zarr, GDAS/GFS via byte-range GRIB2; synthetic still the pipeline default | Point the CLI/API/demo at real reads; wire real SST/OHC sources |
 | Satellite | Synthetic crops (`data.satellite`), matching `data.synthetic`'s role for `GriddedFields` | Real GOES-18/19 storm-relative crops from the already-registered `goes` source |
 | Potential intensity | Regression proxy (pipeline default); real closed form implemented (`emanuel_potential_intensity`), not wired in | Real boundary-layer/outflow soundings, then swap the one call site |
 | Deep-layer shear | Centred box mean | Operational 200–800 km annular sampling |
@@ -105,7 +105,7 @@ For the 2026 season NHC is issuing an **experimental cone built from ellipses ra
 ## 6. Suggested sequence
 
 1. ~~HURDAT2 + ATCF ingestion → real `Track` objects. Run `recalibrate_from_pairs`.~~ Parsers done (`data.hurdat2`, `data.atcf`); `recalibrate_from_pairs` demonstrated on real-format parsed pairs. Not yet pointed at a real downloaded archive.
-2. GRIB2 readers for GDAS → real `GriddedFields`. Verify dual-flavor parity holds on real data.
+2. ~~GRIB2 readers for GDAS → real `GriddedFields`.~~ Readers done (`data.real_gridded`, ERA5 via Zarr + GDAS via byte-range GRIB2). Verify dual-flavor parity holds on real data -- not yet done, since neither is wired as the default source yet.
 3. Season replay harness against the `AvailabilityOracle` protocol. Validate the timing layer on real arrival times.
 4. ~~Wire load shedding through to the ensemble generator.~~ Done — see §2 above.
 5. Stage A pretrain on ERA5. Measure whether the transformer's capacity is justified before scaling up.

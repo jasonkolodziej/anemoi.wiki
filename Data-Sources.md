@@ -31,9 +31,9 @@ sources.assert_not_operational("era5")
 | Source | Provider | Latency | Role | Format | Retention |
 |---|---|---|---|---|---|
 | `besttrack_working` | [NHC ATCF (a-/b-deck, TC-Vitals)](https://ftp.nhc.noaa.gov/atcf/) | ~45–90 min | Operational | ATCF text | Permanent |
-| `besttrack_final` | [NHC / NOAA (HURDAT2)]() | Post-season | **Labels only** | CSV / ATCF | Permanent |
-| `gdas_gfs` | [NOAA NOMADS](https://nomads.ncep.noaa.govcd) | ~3.5–4 h | Operational | GRIB2 | 2015– archived; rolling 2 yr hot |
-| `era5` | [Copernicus CDS](https://cds.climate.copernicus.eu) | ~5 days (ERA5T) | **Pretrain only** | GRIB / NetCDF | Rolling 10 yr + permanent storm extracts |
+| `besttrack_final` | [NHC / NOAA (HURDAT2)](https://www.nhc.noaa.gov/data/hurdat/) | Post-season | **Labels only** | CSV / ATCF | Permanent |
+| `gdas_gfs` | [NOAA NOMADS](https://nomads.ncep.noaa.govcd) (live cycle feed); [AWS Open Data](https://registry.opendata.aws/noaa-gfs-bdp-pds/) (bulk archival mirror, byte-range GRIB2) | ~3.5–4 h | Operational | GRIB2 | 2015– archived; rolling 2 yr hot |
+| `era5` | [Google ARCO-ERA5](https://cloud.google.com/storage/docs/public-datasets/era5) (Zarr, anonymous); [Copernicus CDS](https://cds.climate.copernicus.eu) (origin) | ~5 days (ERA5T) | **Pretrain only** | Zarr | Rolling 10 yr + permanent storm extracts |
 | `goes` | [NOAA AWS / GCS (GOES-18/19)](https://registry.opendata.aws/noaa-goes/) | ~5–20 min | Operational | NetCDF / Zarr | Rolling 1 yr raw; permanent crops |
 | `ndbc` | [NDBC buoy / C-MAN](https://www.ndbc.noaa.gov) | ~15 min–1 h | Operational | JSON / NetCDF | Rolling 3 yr |
 | `dropsonde` | [NOAA / AFRC] `Seek source` | Event-driven, 1–3 h | Operational (opportunistic) | BUFR / NetCDF | Permanent |
@@ -42,6 +42,19 @@ sources.assert_not_operational("era5")
 | `ensemble_perturbations` | [GEFS / ECMWF EPS]`` | ~4–6 h | Operational | GRIB2 | Rolling 1 yr |
 
 **Retention note.** Raw imagery retention stays rolling for cost, but storm-relative crops are retained permanently so the CNN training archive grows beyond the rolling window. This reconciles the retention policy with the multi-decade splits — v2's 1-year GOES retention contradicted its own 1980–2025 training plan.
+
+---
+
+## Real GriddedFields: `data.real_gridded`
+
+`gdas_gfs` and `era5` above list two providers each because live-cycle access and bulk archival access are different problems with different best answers, and `data.real_gridded` only solves the second one:
+
+- **`open_era5(valid_time)`** reads Google's ARCO-ERA5 Zarr store directly — anonymous, no CDS account, no rate limit, no GRIB parsing. This is unambiguously the most performant path for ERA5 now that it exists; the CDS/GRIB row is the origin of the data, not a recommendation to fetch through it.
+- **`fetch_gdas_grib2_fields(valid_time)`** byte-range fetches only the ~7 pressure-level GRIB2 messages this system needs from NOAA's AWS Open Data mirror, using the `.idx` sidecar to avoid downloading the full ~450 MB file. **Verified before building:** checked whether a public pre-converted Zarr exists for GDAS/GFS pressure levels first — it doesn't (dynamical.org's GFS Icechunk/Zarr stores are surface/near-surface only, no 200/500/700/850 mb fields) — so GRIB2 against the archival mirror is the most performant option actually available for this source, not a default reached for out of habit.
+
+Both map into a storm-relative `GriddedFields` via `era5_to_gridded_fields()` / `gdas_to_gridded_fields()`. Neither source carries OHC (needs an ocean reanalysis, e.g. GODAS/ORAS5); GDAS's atmospheric GRIB2 file additionally has no SST (a separate NOAA product, e.g. RTG_SST) — both are named placeholder constants (`OHC_PLACEHOLDER_KJ_CM2`, `GDAS_SST_PLACEHOLDER_C`), not silent approximations. See [Roadmap](Roadmap) §1's Gridded fields row for what "not yet wired as the default source" means in practice.
+
+Optional extra: `uv sync --extra gridded` (xarray, zarr, gcsfs, eccodes, requests — all pure-Python wheels; `eccodes` ships a prebuilt binary, no system install required). The network-touching functions are covered by `tests/test_real_gridded.py`'s `network`-marked tests, skipped by default — set `ANEMOI_RUN_NETWORK_TESTS=1` to run them against the real endpoints.
 
 > GOES-16/17 in v2 are superseded. GOES-18/19 are the operational pair as of 2026; the older satellites remain in the training archive.
 

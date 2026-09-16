@@ -19,7 +19,8 @@ src/anemoi/
 │   ├── features.py       one code path per flavor; flavor guards
 │   ├── splits.py         storm-wise + chronological splits, leakage checks
 │   ├── synthetic.py      stand-in data generator with a deliberate GDAS bias
-│   └── satellite.py      synthetic GOES crops -> CNN channel stack (no torch dep)
+│   ├── satellite.py      synthetic GOES crops -> CNN channel stack (no torch dep)
+│   └── real_gridded.py   real ERA5 (Zarr) + GDAS/GFS (GRIB2) -> GriddedFields
 ├── models/
 │   ├── base.py           lazy require_torch(), ModelSpec, DEFAULT_LEADS
 │   ├── lstm.py cnn.py transformer.py gnn.py pinn.py

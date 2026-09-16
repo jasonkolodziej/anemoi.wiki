@@ -52,6 +52,7 @@ rather than `test_select_nwp_cycle_2`. When one fails, the name should tell you 
 | `test_tags.py` | Tag validation; v2.1 additions |
 | `test_synthetic.py` | Generator reproducibility and statistics |
 | `test_satellite.py` | Synthetic GOES crop shape/channels; intensity-dependent structure; CNN integration |
+| `test_real_gridded.py` | ERA5/GDAS unit conversion and cropping (synthetic-schema); real endpoints behind `ANEMOI_RUN_NETWORK_TESTS=1` |
 | `test_models.py` | Architecture shapes and latent contracts (**needs torch**) |
 
 ---
@@ -82,10 +83,13 @@ Each of these encodes a v2 defect so it cannot silently return.
 markers = [
     "torch: requires the optional torch extra (skipped automatically if absent)",
     "slow: long-running training-shaped tests",
+    "api: requires the optional api extra, fastapi (skipped automatically if absent)",
+    "gridded: requires the optional gridded extra, xarray/zarr/eccodes (skipped automatically if absent)",
+    "network: makes a real network call to a public data source (skipped by default; set ANEMOI_RUN_NETWORK_TESTS=1 to run)",
 ]
 ```
 
-`conftest.py` implements the auto-skip in `pytest_collection_modifyitems`.
+`conftest.py`'s `pytest_collection_modifyitems` auto-skips `torch`- and `network`-marked tests (the latter unless `ANEMOI_RUN_NETWORK_TESTS=1` is set); `api`- and `gridded`-marked test files self-skip via `pytest.importorskip(...)` at module level instead.
 
 ---
 
