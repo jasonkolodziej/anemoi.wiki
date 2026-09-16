@@ -7,7 +7,7 @@ src/anemoi/
 ├── __init__.py           version, Flavor, Role, cycle_label, select_nwp_cycle
 ├── time_utils.py         synoptic arithmetic; the t−6 NWP selection rule
 ├── geo.py                great-circle distance, bearings, cross/along-track
-├── cli.py                schedule / sources / cycle / splits / ablation / era5-cache / gdas-cache
+├── cli.py                schedule / sources / cycle / splits / ablation / era5-cache / gdas-cache / train
 ├── branding.py           wind-god registry: god <-> architecture, colours, modules
 ├── data/
 │   ├── sources.py        source registry with latency + role; operational guard
@@ -37,7 +37,8 @@ src/anemoi/
 │   ├── triggers.py       retrain triggers + derived-model cascade
 │   ├── device.py         MPS/CUDA/CPU selection for local (non-cloud) runs
 │   ├── capacity_ablation.py  #9 capacity-vs-sample-size ablation harness
-│   └── noise_sensitivity.py  #12 WorkingTrackNoise sensitivity harness
+│   ├── noise_sensitivity.py  #12 WorkingTrackNoise sensitivity harness
+│   └── real_run.py       real Stage A/B curriculum for the LSTM baseline (#22) -- track-only, no gridded cache needed
 ├── tracking/
 │   ├── tags.py               run tags incl. input_flavor, nwp_cycle_lag
 │   ├── registry.py           MLflow-optional registry; model-set pinning
@@ -54,7 +55,7 @@ src/anemoi/
     └── probabilistic.py  CRPS, Brier, spread-skill, rank histogram
 ```
 
-Also at the repo root: `configs/` (three YAML files, see [Configuration Reference](Configuration-Reference)), `tests/` (19 files, see [Testing](Testing)), `docs/`, `slurm/` (SLURM-equivalent job scripts for data-ingest jobs -- `#SBATCH`-headered, `sbatch`-submittable on a real cluster; `run_local.sh` emulates `sbatch` via `tmux` on the current single-VM setup, see `slurm/README.md`), `README.md`, `PLAN.md`.
+Also at the repo root: `configs/` (three YAML files, see [Configuration Reference](Configuration-Reference)), `tests/` (36 files, see [Testing](Testing)), `docs/`, `slurm/` (SLURM-equivalent job scripts for data-ingest and real training jobs -- `#SBATCH`-headered, `sbatch`-submittable on a real cluster; `run_local.sh` emulates `sbatch` via `tmux` on the current single-VM setup, see `slurm/README.md`), `README.md`, `PLAN.md`.
 
 ---
 
@@ -78,6 +79,7 @@ Also at the repo root: `configs/` (three YAML files, see [Configuration Referenc
 | `storm_relative_sequence()`, `displacement_nm()` | `data.storm_relative` | Storm-relative coordinate transform for track sequences |
 | `augment_track()` | `data.besttrack` | Augmentation: independently re-emulated working tracks per FINAL storm |
 | `AblationCell`, `AblationReport`, `run_capacity_ablation()` | `training.capacity_ablation` | #9 capacity-vs-sample-size ablation |
+| `StageSamples`, `build_stage_samples()`, `run_lstm_curriculum()`, `boundaries_for_flavor()` | `training.real_run` | Real Stage A/B curriculum runner for the LSTM baseline (#22); durable checkpoint upload every stage |
 | `NoiseSensitivityReport`, `run_noise_sensitivity()` | `training.noise_sensitivity` | #12 WorkingTrackNoise sensitivity |
 | `ModelSpec` | `models.base` | Architecture-independent I/O contract |
 | `WindGod`, `GODS`, `god()` | `branding` | Sub-brand registry; architecture <-> god name and colour |

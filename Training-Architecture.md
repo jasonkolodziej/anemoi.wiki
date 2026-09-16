@@ -22,6 +22,8 @@ Cheap models first, so failures surface early. Lower peak GPU memory, easier deb
 
 **Cloud (#22) runs.** One Spot L4 GPU VM (`anemoi-train-1`, GCP project `anemoi-training`, `us-central1` — co-located with ARCO-ERA5, which is what actually drives the data-fetch phase's wall clock, not the GPU) runs all five Group 1 models concurrently — this single GPU, not the 5+-worker cluster this page describes above, is what "parallel mode" actually needs at the model sizes #9 measured. Full setup: [docs/train_infrastructure.md](https://github.com/jasonkolodziej/anemoi/blob/main/docs/train_infrastructure.md) in the main repo.
 
+**Real training runner status.** LSTM has one (`training.real_run.run_lstm_curriculum`, `anemoi train --model lstm`) — real Stage A → Stage B against a real HURDAT2 file, real multi-lead verification (`DEFAULT_LEADS`, 12–120h, masked where a storm's track doesn't reach a lead), durable R2 checkpoint upload every stage, registry + promotion-gate evaluation at the end. It's first because it's architecturally track-only (`models.lstm.build_lstm` never reads gridded pixels), so it needs no ERA5/GDAS cache to run for real — only tracks. CNN/Transformer/GNN/PINN have no real runner yet; each needs its own data-loading design against the cached `GriddedFields` (imagery crop / field-variable stack / graph construction / environment vector respectively) before it can train for real the same way.
+
 ### Parallel
 
 **Use case:** production retraining, pre-season refreshes, hyperparameter sweeps.
