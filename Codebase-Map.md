@@ -7,7 +7,7 @@ src/anemoi/
 ├── __init__.py           version, Flavor, Role, cycle_label, select_nwp_cycle
 ├── time_utils.py         synoptic arithmetic; the t−6 NWP selection rule
 ├── geo.py                great-circle distance, bearings, cross/along-track
-├── cli.py                schedule / sources / cycle / splits / ablation / era5-cache / gdas-cache / train (--model lstm|cnn|transformer|gnn)
+├── cli.py                schedule / sources / cycle / splits / ablation / era5-cache / gdas-cache / train (--model lstm|cnn|transformer|gnn|pinn -- all five Group 1 models)
 ├── branding.py           wind-god registry: god <-> architecture, colours, modules
 ├── data/
 │   ├── sources.py        source registry with latency + role; operational guard
@@ -41,7 +41,8 @@ src/anemoi/
 │   ├── real_run.py       real Stage A/B curriculum for the LSTM baseline (#22) -- track-only, no gridded cache needed
 │   ├── real_run_cnn.py   real Stage A/B curriculum for the CNN baseline (#22) -- reads cached GriddedFields as its channel stack
 │   ├── real_run_transformer.py  same for Transformer -- real 41x41 crop trimmed to the model's fixed 40x40 grid
-│   └── real_run_gnn.py   same for GNN -- cached grid treated as a lattice mesh, block-diagonal batched
+│   ├── real_run_gnn.py   same for GNN -- cached grid treated as a lattice mesh, block-diagonal batched
+│   └── real_run_pinn.py  real Stage A/B curriculum for PINN -- corrects an internally-trained candidate LSTM's track
 ├── tracking/
 │   ├── tags.py               run tags incl. input_flavor, nwp_cycle_lag
 │   ├── registry.py           MLflow-optional registry; model-set pinning
@@ -86,6 +87,7 @@ Also at the repo root: `configs/` (three YAML files, see [Configuration Referenc
 | `CnnStageSamples`, `build_cnn_samples()`, `run_cnn_curriculum()` | `training.real_run_cnn` | CNN analog -- `x` is the real cached GriddedFields channel stack, not a track sequence |
 | `TransformerStageSamples`, `build_transformer_samples()`, `run_transformer_curriculum()` | `training.real_run_transformer` | Transformer analog -- same channel stack, trimmed to the model's fixed grid size |
 | `MeshTopology`, `build_mesh_topology()`, `batch_graph()`, `run_gnn_curriculum()` | `training.real_run_gnn` | GNN analog -- cached grid treated as a lattice mesh, block-diagonal batched across samples |
+| `PinnStageSamples`, `build_pinn_samples()`, `run_pinn_curriculum()` | `training.real_run_pinn` | PINN analog -- corrects a candidate track from an internally-trained LSTM using a real environment vector + `physics_residuals` |
 | `NoiseSensitivityReport`, `run_noise_sensitivity()` | `training.noise_sensitivity` | #12 WorkingTrackNoise sensitivity |
 | `ModelSpec` | `models.base` | Architecture-independent I/O contract |
 | `WindGod`, `GODS`, `god()` | `branding` | Sub-brand registry; architecture <-> god name and colour |
