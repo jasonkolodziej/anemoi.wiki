@@ -49,9 +49,11 @@ The Stage A pretraining dataset. Also documents the ERA5T preliminary product on
 **Bister, M., and K. A. Emanuel, 1998:** Dissipative heating and hurricane intensity. *Meteorology and Atmospheric Physics*, **65**, 233–240.
 [doi:10.1007/BF01030791](https://doi.org/10.1007/BF01030791)
 
-**[implemented, as a placeholder]** Scope §4.3 names "Kerry Emanuel's algorithm" for potential intensity. `features.potential_intensity()` is an SST/OHC/shear regression standing in for it.
+**[implemented, both ways]** Scope §4.3 names "Kerry Emanuel's algorithm" for potential intensity. `features.potential_intensity()` remains an SST/OHC/shear regression standing in for it -- still the pipeline default. `features.emanuel_potential_intensity()` now implements the real closed form: `Vmax² = (Ck/Cd) · (Ts−T0)/T0 · Δk`, with `Δk` (the enthalpy disequilibrium between saturated-surface and boundary-layer air) from Bolton's (1980) saturation vapor pressure formula and standard specific-humidity conversion.
 
-The citation to use is both papers, not just the 1995 one. Emanuel's own description of the operational algorithm notes it <cite index="2-1">generalises the 1995 treatment to an open-cycle heat engine and accounts for dissipative heating, which earlier treatments neglected — modifications described in Bister and Emanuel (1998)</cite>. Reference implementation: [Emanuel's `pcmin` code, MIT](https://emanuel.mit.edu/maximum-intensity-estimation/). It needs a full thermodynamic sounding, which is why the proxy exists.
+The citation to use is both papers, not just the 1995 one. Emanuel's own description of the operational algorithm notes it <cite index="2-1">generalises the 1995 treatment to an open-cycle heat engine and accounts for dissipative heating, which earlier treatments neglected — modifications described in Bister and Emanuel (1998)</cite>. Reference implementation: [Emanuel's `pcmin` code, MIT](https://emanuel.mit.edu/maximum-intensity-estimation/).
+
+**Why the closed form isn't the pipeline default yet.** It needs a real boundary-layer/outflow sounding to be trustworthy. `GriddedFields` only carries 700 mb-level fields, no near-surface one, so `compare_potential_intensity_estimates()` feeds the closed form a climatological guess (a well-mixed marine boundary layer close to SST). That guess produces PI estimates running systematically hotter than the regression proxy across the whole SST range this system operates in -- a real equation fed fabricated inputs is not an improvement over an honestly-labeled proxy, it just relocates the uncertainty somewhere less visible. Wiring the closed form in for real is tracked with real `GriddedFields` (see [Roadmap](Roadmap) §1's Gridded fields row).
 
 ---
 

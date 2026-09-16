@@ -14,7 +14,7 @@ The first production task. Interfaces to satisfy: `GriddedFields`, `Track`, `Ava
 | Working track | Parsers done (`data.atcf.parse_bdeck`, `parse_tcvitals`); `recalibrate_from_pairs` demonstrated on real-format parsed pairs | Point at a real archive; recalibrate Stage B's defaults from it |
 | Gridded fields | Synthetic, dual-flavor | GRIB2 readers for GDAS/GFS and ERA5 → `GriddedFields` |
 | Satellite | Not implemented | GOES-18/19 storm-relative crops → CNN channel stack |
-| Potential intensity | SST/OHC/shear regression | Full Emanuel (1995) from thermodynamic soundings |
+| Potential intensity | Regression proxy (pipeline default); real closed form implemented (`emanuel_potential_intensity`), not wired in | Real boundary-layer/outflow soundings, then swap the one call site |
 | Deep-layer shear | Centred box mean | Operational 200–800 km annular sampling |
 | Cone radii | Placeholder table | Current-season NHC error percentiles |
 | Appendix B thresholds | Provisional | Re-baseline against the current NHC verification report |

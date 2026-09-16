@@ -46,7 +46,7 @@ rather than `test_select_nwp_cycle_2`. When one fails, the name should tell you 
 | `test_skew.py` | ERA5T audit; alert thresholds; windowing |
 | `test_drift.py` | Feature drift; reference flavor; validation-loss trigger |
 | `test_metrics.py` | Track/intensity errors; beat rate; DM test; CRPS; spread-skill |
-| `test_features_splits.py` | Dual-flavor parity; flavor guards; split leakage; inner-core moisture; cold wake |
+| `test_features_splits.py` | Dual-flavor parity; flavor guards; split leakage; inner-core moisture; cold wake; Emanuel PI closed form |
 | `test_cycle.py` | End-to-end cycle; every degraded mode; extrapolation |
 | `test_postprocess.py` | Cone construction and fallback; PDF; landfall; RI |
 | `test_tags.py` | Tag validation; v2.1 additions |
