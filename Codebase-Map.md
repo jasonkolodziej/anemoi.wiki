@@ -7,7 +7,7 @@ src/anemoi/
 ├── __init__.py           version, Flavor, Role, cycle_label, select_nwp_cycle
 ├── time_utils.py         synoptic arithmetic; the t−6 NWP selection rule
 ├── geo.py                great-circle distance, bearings, cross/along-track
-├── cli.py                schedule / sources / cycle / splits
+├── cli.py                schedule / sources / cycle / splits / ablation
 ├── branding.py           wind-god registry: god <-> architecture, colours, modules
 ├── data/
 │   ├── sources.py        source registry with latency + role; operational guard
@@ -18,6 +18,7 @@ src/anemoi/
 │   ├── ingestion.py      fetch -> QC gate -> lake write; Fetcher/LakeWriter protocols
 │   ├── features.py       one code path per flavor; flavor guards
 │   ├── splits.py         storm-wise + chronological splits, leakage checks
+│   ├── storm_relative.py storm-relative coordinate transform for track sequences
 │   ├── synthetic.py      stand-in data generator with a deliberate GDAS bias
 │   ├── satellite.py      synthetic GOES crops -> CNN channel stack (no torch dep)
 │   └── real_gridded.py   real ERA5 (Zarr) + GDAS/GFS (GRIB2) -> GriddedFields
@@ -31,7 +32,8 @@ src/anemoi/
 │   ├── promotion.py      validation-only gates; TestSetBudget
 │   ├── orchestrator.py   sequential/parallel wave scheduling
 │   ├── triggers.py       retrain triggers + derived-model cascade
-│   └── device.py         MPS/CUDA/CPU selection for local (non-cloud) runs
+│   ├── device.py         MPS/CUDA/CPU selection for local (non-cloud) runs
+│   └── capacity_ablation.py  #9 capacity-vs-sample-size ablation harness
 ├── tracking/
 │   ├── tags.py               run tags incl. input_flavor, nwp_cycle_lag
 │   ├── registry.py           MLflow-optional registry; model-set pinning
@@ -66,6 +68,9 @@ Also at the repo root: `configs/` (three YAML files, see [Configuration Referenc
 | `GriddedFields`, `FeatureSet` | `data.features` | Flavor-tagged fields and derived scalars |
 | `Normalizer` | `data.features` | Flavor-locked standardisation |
 | `Split`, `SplitAssignment` | `data.splits` | Storm-wise split membership |
+| `storm_relative_sequence()`, `displacement_nm()` | `data.storm_relative` | Storm-relative coordinate transform for track sequences |
+| `augment_track()` | `data.besttrack` | Augmentation: independently re-emulated working tracks per FINAL storm |
+| `AblationCell`, `AblationReport`, `run_capacity_ablation()` | `training.capacity_ablation` | #9 capacity-vs-sample-size ablation |
 | `ModelSpec` | `models.base` | Architecture-independent I/O contract |
 | `WindGod`, `GODS`, `god()` | `branding` | Sub-brand registry; architecture <-> god name and colour |
 | `StageSpec`, `Curriculum`, `CurriculumRun` | `training.curriculum` | Two-stage training |

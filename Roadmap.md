@@ -46,11 +46,11 @@ The published estimates say the guess is optimistic. Torn & Snyder (2012) put sa
 
 These have no clean fix. They need measurement.
 
-### Sample size
+### Sample size — measured (LSTM proxy); transformer itself still open
 
-Roughly 10–15k synoptic fixes exist across the full archive. For a 6-layer transformer and a diffusion model that is thin.
+The real HURDAT2 archive gives 561 training-split storms / 16,474 synoptic fixes (1980–2019) — confirms the original ~10–15k estimate. Augmentation (`data.besttrack.augment_track`) and storm-relative coordinates (`data.storm_relative`) are both implemented, and both are exercised by `training.capacity_ablation.run_capacity_ablation()`, which swept LSTM hidden width (8–128) against training-storm fraction (10%–100%) on the real archive. Full results and method: [docs/capacity_ablation.md](https://github.com/jasonkolodziej/anemoi/blob/main/docs/capacity_ablation.md) in the main repo.
 
-Stage A pretraining on ERA5 helps. The honest mitigations are aggressive augmentation, storm-relative coordinates, and being **ready to conclude the transformer is not the right capacity for this dataset**. Worth measuring before committing GPU-months.
+**Decision: GO on capacity.** Validation loss keeps improving substantially through hidden_dim=128 with no sign of flattening — nothing here justifies capping the transformer's size on capacity grounds. The sample-size axis is **inconclusive, not "no effect"**: fixed-epoch full-batch training confounds "more data doesn't help" with "the training procedure under-trains the large-data cells" — needs a mini-batch re-run before trusting that axis. And this is an LSTM proxy: it does not by itself clear the transformer's gridded-field capacity for Stage A/B — that needs the same experiment against real ERA5/GDAS fields.
 
 ### Ensemble dispersion at recurvature
 
