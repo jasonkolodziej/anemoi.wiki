@@ -95,7 +95,7 @@ For the 2026 season NHC is issuing an **experimental cone built from ellipses ra
 ## 5. Smaller items
 
 - **Config loader.** `configs/*.yaml` currently document the parameters; module constants carry them. A loader would remove the duplication — and should validate `vitals_timeout_minutes` against `derive_vitals_timeout()` rather than trusting the file.
-- **Cone radii into YAML.** `CLIMATOLOGICAL_CONE_NM` lives in `postprocess.py`; it is seasonal data and belongs in config.
+- ~~**Cone radii into YAML.**~~ Documented — `CLIMATOLOGICAL_CONE_NM` now carries the real current-season (2026) NHC radii, mirrored in `configs/inference.yaml`'s `ensemble.climatological_cone_nm`. Still a module constant kept in sync by hand, not loaded from the file — that's the **Config loader** item above, which this would benefit from along with everything else.
 - ~~**Per-storm aggregation for Diebold–Mariano.**~~ Done — `metrics.track.aggregate_by_storm()`. The DM test uses a lag-0 variance estimate valid only for independent cases; Coroneo & Iacone (2024) show that with dependent losses it loses power entirely and can reject a correct null. Nothing in the code can *detect* dependence, so calling the helper remains the analyst's responsibility.
 - **PyTorch Geometric.** The GNN uses `index_add_` scatter to avoid the dependency. Swapping in PyG is a local change if the mesh grows.
 - **Great Expectations gates.** `data/ingestion.py` has the gate's shape — `QCCheck` protocol, `run_qc_gate()`, pass/warn/fail severities — but the default checks (`ChecksumCheck`, `NonEmptyCheck`) are structural, not the distributional rules GE/Pandera would add. Swapping in real checks is additive against the existing contract.

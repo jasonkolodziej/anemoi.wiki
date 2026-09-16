@@ -147,9 +147,8 @@ triggers:
 
 | Setting | Why |
 |---|---|
-| `working_track_noise.*` | Documented placeholders. Measure from your own archive with `recalibrate_from_pairs()` |
+| `working_track_noise.*` | Documented placeholders. Measure from your own archive with `recalibrate_from_pairs()` — real-format parsers now exist (`data.atcf`, `data.hurdat2`), not yet pointed at a real archive |
 | `promotion.thresholds` absolute track/intensity limits | Re-baseline against the current NHC verification report. Beat-rate is the real gate |
-| `CLIMATOLOGICAL_CONE_NM` (in `postprocess.py`, not yet in YAML) | Placeholder table. Replace with current-season NHC error percentiles |
 
 ---
 
