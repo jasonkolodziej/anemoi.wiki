@@ -10,7 +10,7 @@ The first production task. Interfaces to satisfy: `GriddedFields`, `Track`, `Ava
 
 | Component | Current | To productionise |
 |---|---|---|
-| Storm archive | Synthetic, seeded | Parse HURDAT2 into `Track`; keep `TrackQuality.FINAL` |
+| Storm archive | Parser done (`data.hurdat2.parse_hurdat2`), not yet wired as the default source | Point the CLI/API/demo at a real HURDAT2 file instead of `data.synthetic` |
 | Working track | Emulated from final | Ingest real a-deck/b-deck/TC-Vitals; run `recalibrate_from_pairs` |
 | Gridded fields | Synthetic, dual-flavor | GRIB2 readers for GDAS/GFS and ERA5 → `GriddedFields` |
 | Satellite | Not implemented | GOES-18/19 storm-relative crops → CNN channel stack |
@@ -104,7 +104,7 @@ For the 2026 season NHC is issuing an **experimental cone built from ellipses ra
 
 ## 6. Suggested sequence
 
-1. HURDAT2 + ATCF ingestion → real `Track` objects. Run `recalibrate_from_pairs`.
+1. ~~HURDAT2~~ done (`data.hurdat2.parse_hurdat2`) + ATCF ingestion → real `Track` objects. Run `recalibrate_from_pairs`.
 2. GRIB2 readers for GDAS → real `GriddedFields`. Verify dual-flavor parity holds on real data.
 3. Season replay harness against the `AvailabilityOracle` protocol. Validate the timing layer on real arrival times.
 4. ~~Wire load shedding through to the ensemble generator.~~ Done — see §2 above.

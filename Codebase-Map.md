@@ -12,6 +12,7 @@ src/anemoi/
 ├── data/
 │   ├── sources.py        source registry with latency + role; operational guard
 │   ├── besttrack.py      working vs final tracks; Stage B noise emulator
+│   ├── hurdat2.py        real HURDAT2 archive parser -> FINAL-quality Track
 │   ├── availability.py   what has actually published at cycle time t
 │   ├── ingestion.py      fetch -> QC gate -> lake write; Fetcher/LakeWriter protocols
 │   ├── features.py       one code path per flavor; flavor guards

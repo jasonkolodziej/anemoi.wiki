@@ -132,4 +132,19 @@ The generator applies a deliberate **GDAS-vs-ERA5 offset** (`GDAS_BIAS`: wind +1
 
 ---
 
+## Real storm archive: HURDAT2
+
+`anemoi.data.hurdat2.parse_hurdat2(text)` parses the public NHC HURDAT2 format into `TrackQuality.FINAL` `Track` objects — the same contract `data/synthetic.py` produces, so it is a drop-in replacement for the archive-generation role, not a new pipeline stage:
+
+```python
+from anemoi.data.hurdat2 import parse_hurdat2_file
+tracks = parse_hurdat2_file("hurdat2-atl-1851-2024.txt")
+```
+
+Only synoptic-hour (00/06/12/18Z) entries with both wind and pressure reported become a `Fix`. HURDAT2 also carries off-synoptic entries (landfall, peak intensity, "special" records) and, for older or otherwise incomplete records, a `-999` missing-pressure sentinel — neither is representable by the `Fix` contract, so those rows are dropped rather than guessed at. A storm left with zero representable fixes after filtering is skipped entirely.
+
+**Not yet wired as the default archive source.** The CLI, the demo API state, and the test suite all still call `data/synthetic.py`; pointing them at a real downloaded HURDAT2 file instead of the generator is a follow-up, not part of this parser. This is also only the *final*-quality half of the real-data story — `recalibrate_from_pairs()` (§ below, and [Train/Serve Consistency](Train-Serve-Consistency)) needs real *working*-quality fixes paired against these to actually recalibrate the noise emulator; a real a-/b-deck/TC-Vitals parser is tracked separately.
+
+---
+
 Related: [Data Sources](Data-Sources) · [Train/Serve Consistency](Train-Serve-Consistency) · [Storage and Versioning](Storage-and-Versioning)
