@@ -68,9 +68,9 @@ Real two-way coupling (Lai et al. 2025 driving UWIN-CM; FuXi-TC on a coupled oce
 
 ~~Emanuel & Zhang (2017) find intensity error growth is at least as sensitive to inner-core moisture specification as to the wind field. `FEATURE_NAMES` has `rh700_pct` as an area mean over the storm-relative box — an environmental quantity, not an inner-core one.~~ `FEATURE_NAMES` now also carries `rh700_inner_core_pct`: the same 700 mb field, sampled over a tight inner radius (`INNER_CORE_RADIUS_FRAC = 0.15`) instead of the large environmental box `rh700_pct` uses. A dedicated higher-resolution inner-core product (e.g. from satellite — see §1's Satellite row) is a further step, not a prerequisite for this one.
 
-### Absolute skill targets
+### Absolute skill targets — 48h track re-baselined, others still open
 
-Appendix B's `<75 nm @ 48 h` may already trail current NHC official performance (~55–65 nm). The beat-rate gates carry the real claim because they measure against a live baseline. Re-baseline the absolute thresholds before anyone treats them as a bar.
+~~Appendix B's `<75 nm @ 48 h` may already trail current NHC official performance (~55–65 nm).~~ `track_error_48h_nm` is now 70.0 nm (was 90.0), sourced from NHC's [GPRA performance-measures table](https://www.nhc.noaa.gov/verification/pdfs/GPRA_history.pdf): 45.4 nm realized 2024, 53.4 nm realized 2025, 51.0 nm 2026 target. The beat-rate gates remain the real claim because they measure against a live baseline; this is a backstop, not NHC parity. `track_error_72h_nm`, `track_error_120h_nm`, and both intensity thresholds are **not** re-baselined — the GPRA table only publishes the 48h figure, and the full lead-time breakdown needs the spring Verification Report, not extrapolation from one point. `training/promotion.py` also now splits `TRACK_THRESHOLDS` from `INTENSITY_THRESHOLDS` — see [Verification Metrics](Verification-Metrics).
 
 ### Cluster autoscaling
 

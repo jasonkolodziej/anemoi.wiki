@@ -39,7 +39,7 @@ rather than `test_select_nwp_cycle_2`. When one fails, the name should tell you 
 | `test_availability.py` | Publication timing; outages; opportunistic feeds |
 | `test_scheduler.py` | Cycle timeline; vitals gating; load shedding; deadlines |
 | `test_curriculum.py` | Stage A/B ordering; flavor rules; deployability |
-| `test_promotion.py` | Validation-only gates; manual gate; test-set budget |
+| `test_promotion.py` | Validation-only gates; manual gate; test-set budget; track/intensity threshold split |
 | `test_registry.py` | Versioning; model-set pinning; rollback; MLflow degradation |
 | `test_triggers.py` | Trigger conditions; cascade; nightly-latent suppression |
 | `test_orchestrator.py` | Wave schedules; dependency handling; failure isolation |

@@ -93,11 +93,11 @@ Appendix B.
 
 | Metric | Target | Production threshold |
 |---|---|---|
-| 48 h track error | < 75 nm | < 90 nm |
-| 72 h track error | < 120 nm | < 150 nm |
-| 120 h track error | < 200 nm | < 250 nm |
+| 48 h track error | < 75 nm | < 70 nm (re-baselined; was < 90 nm) |
+| 72 h track error | < 120 nm | < 150 nm (not yet re-baselined) |
+| 120 h track error | < 200 nm | < 250 nm (not yet re-baselined) |
 | 48 h intensity error | < 10 kt | < 15 kt |
-| 72 h intensity error | < 15 kt | < 20 kt |
+| 72 h intensity error | < 15 kt | < 20 kt (not yet re-baselined) |
 | **NHC consensus beat rate** | **> 55% at 48 h** | **> 50% at 48 h** |
 | **ECMWF beat rate** | **> 50% at 72 h** | **> 45% at 72 h** |
 | Ensemble CRPS | < 0.3 normalised | < 0.4 |
@@ -105,34 +105,47 @@ Appendix B.
 | Training cycle (parallel) | < 60 h | < 72 h |
 | Training cycle (sequential) | < 120 h | < 144 h |
 
-### Track and intensity are not the same problem
+### Track and intensity are not the same problem — split in code
 
 Appendix B treats them symmetrically — one table, same target/threshold structure for both. The literature says they are not symmetric: intensity forecast skill has improved slowly since such forecasts became routine, while track skill has improved markedly over the same period (Emanuel & Zhang 2016; DeMaria et al. 2014).
 
 That has a practical consequence for the gates. A beat rate against NHC on **track** is a claim about a rapidly-improving baseline; the same beat rate on **intensity** is a claim about a baseline that has moved much less, and is closer to an intrinsic predictability limit. They should not be read as equivalent achievements, and the intensity thresholds deserve their own derivation rather than inheriting the track table's structure. See [References](References).
 
-### The absolute numbers do not survive contact with the verification record
+`training/promotion.py` now exposes `TRACK_THRESHOLDS` and `INTENSITY_THRESHOLDS` as separate tuples instead of one shared table — `DEFAULT_THRESHOLDS` is their union, so `evaluate_promotion`'s default behavior is unchanged, but each table can now be re-derived on its own schedule.
 
-Lead times are measured from synoptic time `t` with `t−6` NWP as input. The absolute targets need re-deriving, and by more than the scope's note suggests.
+### The absolute numbers — 48h track re-baselined, the rest still open
 
-NHC official 48 h Atlantic track error, from the [verification database](https://www.nhc.noaa.gov/verification/):
+Lead times are measured from synoptic time `t` with `t−6` NWP as input.
+
+NHC's official GPRA performance-measures table ([GPRA_history.pdf](https://www.nhc.noaa.gov/verification/pdfs/GPRA_history.pdf)) is the current source for the 48h figures below — it is the only lead time that table publishes, so it is the only one re-baselined here. Extrapolating 72h/120h from a single verified point would be fabricating precision, not re-deriving against a source; pull those from the full spring Verification Report instead.
+
+NHC official 48 h Atlantic track error:
 
 | Season | Error |
 |---|---|
 | 2023 | 69 n mi (a difficult year) |
 | 2024 | **45.4 n mi** — a record at every lead time |
 | 2025 | **53.4 n mi** |
+| 2026 GPRA target | 51.0 n mi |
 
-NOAA's own GPRA target for 2026 is 51.0 n mi. The operating baseline is therefore about **45–55 nm at 48 h**.
+NHC official 48 h Atlantic intensity error:
+
+| Season | Error |
+|---|---|
+| 2024 | **11.4 kt** |
+| 2025 | **13.7 kt** — an unusually difficult season (NHC's 2025 verification preview: storms "about 50% harder to predict than average"), not a skill regression |
+| 2026 GPRA target | 10.0 kt |
 
 > A system whose *production threshold* is 90 nm would be admitted to production while being roughly twice as bad as the incumbent. The beat-rate gate is the only thing preventing that — which is exactly why it is the primary criterion, not a supplement to the absolute limits.
+
+**`track_error_48h_nm` is now 70.0 nm** (was 90.0) — roughly 1.4x the 2026 GPRA target rather than roughly 1.8x. Still a backstop against a badly broken candidate, not a claim of parity with an operational center running decades of consensus guidance; the beat-rate gate remains the real claim. `intensity_error_48h_kt` (15.0) was left unchanged — unlike the track number, it already sits close to the worse of the two realized years above and was never the badly-miscalibrated one.
 
 Two further consequences for the backtest:
 
 - Atlantic 24–72 h track errors have fallen roughly 75% over twenty years. A backtest spanning decades scores against a **moving** baseline, so a single fixed threshold is meaningless across that span.
 - NHC uses CLIPER5, a climatology-and-persistence model, to estimate each season's difficulty. A good year and an easy year are not the same thing, and beat rate alone will not distinguish them. A difficulty-normalised baseline belongs in the verification layer.
 
-`DEFAULT_THRESHOLDS` in `training/promotion.py` encodes the production column. It should be re-derived from the verification database rather than adjusted by intuition. Citations in [References](References).
+`TRACK_THRESHOLDS` / `INTENSITY_THRESHOLDS` in `training/promotion.py` encode the production column (`DEFAULT_THRESHOLDS` is their union). `track_error_72h_nm`, `track_error_120h_nm`, and `intensity_error_72h_kt` remain un-rederived. Citations in [References](References).
 
 ---
 
