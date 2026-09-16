@@ -26,7 +26,9 @@ Cheap models first, so failures surface early. Lower peak GPU memory, easier deb
 
 CNN has one too (`training.real_run_cnn.run_cnn_curriculum`, `anemoi train --model cnn`) — real GOES imagery isn't fetched yet, but `build_cnn`'s architecture just consumes any multi-channel 2-D image (resolution-agnostic, global average pool), so it reads the real cached `GriddedFields` (all 10 fields) as its channel stack instead. Reads from local `era5_cache`/`gdas_cache` dirs; a fix with no cached file yet is skipped, not an error, so it trains on however much is cached and improves as the ingest jobs fill in more.
 
-Transformer/GNN/PINN have no real runner yet; each needs its own data-loading design against the cached `GriddedFields` (field-variable stack at a fixed real grid size / graph construction over the grid / environment vector + a base model's candidate track respectively) before it can train for real the same way.
+Transformer has one too (`training.real_run_transformer.run_transformer_curriculum`, `anemoi train --model transformer`) — same real cached-field channel stack as CNN, but the patch-embedding architecture isn't resolution-agnostic, so the real 41×41 cached crop is trimmed to the model's fixed 40×40 grid size (divisible by patch size). The synoptic-regime head is computed but not supervised — no real regime labels exist yet.
+
+GNN/PINN have no real runner yet; each needs its own data-loading design against the cached `GriddedFields` (graph construction over the grid / environment vector + a base model's candidate track respectively) before it can train for real the same way.
 
 ### Parallel
 
