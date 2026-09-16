@@ -7,7 +7,7 @@ src/anemoi/
 ├── __init__.py           version, Flavor, Role, cycle_label, select_nwp_cycle
 ├── time_utils.py         synoptic arithmetic; the t−6 NWP selection rule
 ├── geo.py                great-circle distance, bearings, cross/along-track
-├── cli.py                schedule / sources / cycle / splits / ablation
+├── cli.py                schedule / sources / cycle / splits / ablation / era5-cache
 ├── branding.py           wind-god registry: god <-> architecture, colours, modules
 ├── data/
 │   ├── sources.py        source registry with latency + role; operational guard
@@ -21,7 +21,8 @@ src/anemoi/
 │   ├── storm_relative.py storm-relative coordinate transform for track sequences
 │   ├── synthetic.py      stand-in data generator with a deliberate GDAS bias
 │   ├── satellite.py      synthetic GOES crops -> CNN channel stack (no torch dep)
-│   └── real_gridded.py   real ERA5 (Zarr) + GDAS/GFS (GRIB2) -> GriddedFields
+│   ├── real_gridded.py   real ERA5 (Zarr) + GDAS/GFS (GRIB2) -> GriddedFields
+│   └── era5_cache.py     concurrent real-ERA5 fetch + local disk cache (#22)
 ├── models/
 │   ├── base.py           lazy require_torch(), ModelSpec, DEFAULT_LEADS
 │   ├── lstm.py cnn.py transformer.py gnn.py pinn.py
@@ -67,6 +68,7 @@ Also at the repo root: `configs/` (three YAML files, see [Configuration Referenc
 | `LatencyOracle` | `data.availability` | Default implementation with override and outage injection |
 | `CycleInputs`, `InputStatus` | `data.availability` | Resolved input set; required/optional/opportunistic |
 | `GriddedFields`, `FeatureSet` | `data.features` | Flavor-tagged fields and derived scalars |
+| `FetchTask`, `FetchCacheReport`, `run_fetch_cache()` | `data.era5_cache` | Concurrent real-ERA5 fetch + local disk cache (#22) |
 | `Normalizer` | `data.features` | Flavor-locked standardisation |
 | `Split`, `SplitAssignment` | `data.splits` | Storm-wise split membership |
 | `storm_relative_sequence()`, `displacement_nm()` | `data.storm_relative` | Storm-relative coordinate transform for track sequences |
