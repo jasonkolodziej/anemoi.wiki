@@ -56,19 +56,22 @@ flowchart TD
 
 ### Stage 3 — feature engineering
 
-Implemented in `data/features.py`. Ten derived scalars per storm-time:
+Implemented in `data/features.py`. Eleven derived scalars per storm-time:
 
 | Feature | Notes |
 |---|---|
 | `shear_magnitude_kt`, `shear_direction_deg` | 200–850 mb deep-layer shear |
 | `steering_u_kt`, `steering_v_kt` | Mass-weighted 850/200 mb deep-layer mean |
-| `sst_c`, `ohc_kj_cm2` | Area means over the storm-relative box |
-| `rh700_pct` | Mid-level moisture |
+| `sst_c`, `ohc_kj_cm2` | Area means over the storm-relative box — see `apply_cold_wake()` below |
+| `rh700_pct` | Mid-level moisture, environmental area mean |
 | `vorticity850_1e5s` | Centred-difference relative vorticity |
 | `potential_intensity_kt` | **Proxy** — see below |
 | `ivt_kg_ms` | Integrated vapour transport |
+| `rh700_inner_core_pct` | Same field as `rh700_pct`, sampled over a tight inner radius (`INNER_CORE_RADIUS_FRAC = 0.15`) instead of the large environmental box |
 
 > **Two documented approximations.** `potential_intensity()` is an SST/OHC/shear regression standing in for the full Emanuel (1995) algorithm, which needs a complete thermodynamic sounding. `deep_layer_shear()` uses a centred box mean rather than the operational 200–800 km annular ring. Both keep the interface the real implementation will use; swapping them out is a single-function change.
+
+**Ocean feedback.** `apply_cold_wake(fields, max_wind_kt, translation_speed_kt)` depresses `sst`/`ohc` by an empirical amount — cooling grows with the cube of wind speed and falls off with translation speed, clamped to a 6 °C ceiling — before `compute_environment_features()` runs. It's a per-cycle adjustment to the input fields, not a new branch in the feature-computation code path, so the "same function computes both flavors" property below still holds. Not an ocean model or two-way coupling; see [Roadmap § Ocean feedback](Roadmap).
 
 Also computed: climatology baselines per storm position and month, and storm-centred anomalies from monthly climatology.
 

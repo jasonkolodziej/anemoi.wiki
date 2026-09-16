@@ -58,15 +58,15 @@ Anemoi-Spread conditioned on Anemoi-Core latents will tend to underdisperse prec
 
 `build_diffusion(extra_conditioning_dim=...)` exists so raw fields or GEFS/EPS perturbations can be added to the conditioning vector. The **rank histogram and spread-skill ratio are how you find out whether that was enough**, and both should be tracked per-lead from the first backtest, not after deployment.
 
-### Ocean feedback is not modelled at all
+### Ocean feedback — minimum-viable version done
 
-`sst_ohc` is a daily product persisted from the previous day, and the feature set carries `sst_c` and `ohc_kj_cm2` as static area means. **A storm's own cold wake — the upwelling and mixing it induces, which then limits its own intensification — is nowhere in the system.** For intensity that is a first-order feedback, not a refinement.
+~~`sst_ohc` is a daily product persisted from the previous day... A storm's own cold wake... is nowhere in the system.~~ `features.apply_cold_wake(fields, max_wind_kt, translation_speed_kt)` now depresses `GriddedFields.sst`/`.ohc` by an empirical amount before feature computation — cooling grows with the cube of wind speed and falls off with translation speed, clamped to 6 °C (documented extreme-case ceiling). Applied per cycle/lead from that cycle's own wind and translation speed; not persisted across cycles and not an ocean model.
 
-Recent work couples AI atmospheric models to ocean models specifically for this (Lai et al. 2025 driving UWIN-CM; FuXi-TC on a coupled ocean–atmosphere base). Neither approach is cheap, but the gap should be named rather than discovered during a backtest. Minimum viable version: make SST/OHC time-varying along the forecast track with a simple wake parameterisation, rather than frozen at t−1 day.
+Real two-way coupling (Lai et al. 2025 driving UWIN-CM; FuXi-TC on a coupled ocean–atmosphere base) remains a separate, larger effort — this closes the "nowhere in the system" gap, not the full physics.
 
-### Inner-core moisture is not represented either
+### Inner-core moisture — minimum-viable version done
 
-Emanuel & Zhang (2017) find intensity error growth is at least as sensitive to inner-core moisture specification as to the wind field. `FEATURE_NAMES` has `rh700_pct` as an area mean over the storm-relative box — an environmental quantity, not an inner-core one. Adding an inner-core moisture feature is cheap relative to its likely value.
+~~Emanuel & Zhang (2017) find intensity error growth is at least as sensitive to inner-core moisture specification as to the wind field. `FEATURE_NAMES` has `rh700_pct` as an area mean over the storm-relative box — an environmental quantity, not an inner-core one.~~ `FEATURE_NAMES` now also carries `rh700_inner_core_pct`: the same 700 mb field, sampled over a tight inner radius (`INNER_CORE_RADIUS_FRAC = 0.15`) instead of the large environmental box `rh700_pct` uses. A dedicated higher-resolution inner-core product (e.g. from satellite — see §1's Satellite row) is a further step, not a prerequisite for this one.
 
 ### Absolute skill targets
 
