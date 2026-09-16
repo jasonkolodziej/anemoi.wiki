@@ -18,7 +18,8 @@ src/anemoi/
 │   ├── ingestion.py      fetch -> QC gate -> lake write; Fetcher/LakeWriter protocols
 │   ├── features.py       one code path per flavor; flavor guards
 │   ├── splits.py         storm-wise + chronological splits, leakage checks
-│   └── synthetic.py      stand-in data generator with a deliberate GDAS bias
+│   ├── synthetic.py      stand-in data generator with a deliberate GDAS bias
+│   └── satellite.py      synthetic GOES crops -> CNN channel stack (no torch dep)
 ├── models/
 │   ├── base.py           lazy require_torch(), ModelSpec, DEFAULT_LEADS
 │   ├── lstm.py cnn.py transformer.py gnn.py pinn.py

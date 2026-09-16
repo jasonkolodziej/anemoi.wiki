@@ -84,7 +84,7 @@ Also computed: climatology baselines per storm position and month, and storm-cen
 | LSTM | Tabular sequences (storm_id, time, lat, lon, wind, pressure, + derived) |
 | Transformer | Gridded fields (MSLP, Z500, U/V 200/850, T700, RH700) as tokenised patches |
 | GNN | Node features, edge features (geodesic distance, pressure gradient), adjacency |
-| CNN | Multi-channel imagery stacks (IR, WV, VIS, SST, rain rate), 512² or 1024² |
+| CNN | Multi-channel imagery stacks (IR, WV, VIS, SST, rain rate), 512² or 1024² in production; `data.satellite.generate_satellite_crop()` synthesizes the same 5 channels at any size offline |
 | Diffusion | Latent vectors from trained deterministic models + observed outcome distributions |
 | PINN | Residual fields enforcing ∇·V ≈ 0, geostrophic balance, mass continuity |
 
@@ -147,6 +147,20 @@ tracks = parse_hurdat2_file("hurdat2-atl-1851-2024.txt")
 Only synoptic-hour (00/06/12/18Z) entries with both wind and pressure reported become a `Fix`. HURDAT2 also carries off-synoptic entries (landfall, peak intensity, "special" records) and, for older or otherwise incomplete records, a `-999` missing-pressure sentinel — neither is representable by the `Fix` contract, so those rows are dropped rather than guessed at. A storm left with zero representable fixes after filtering is skipped entirely.
 
 **Not yet wired as the default archive source.** The CLI, the demo API state, and the test suite all still call `data/synthetic.py`; pointing them at a real downloaded HURDAT2 file instead of the generator is a follow-up, not part of this parser. This is also only the *final*-quality half of the real-data story — `recalibrate_from_pairs()` (§ below, and [Train/Serve Consistency](Train-Serve-Consistency)) needs real *working*-quality fixes paired against these to actually recalibrate the noise emulator; a real a-/b-deck/TC-Vitals parser is tracked separately.
+
+---
+
+## Synthetic satellite crops
+
+Satellite was entirely unimplemented — no ingestion, no synthetic stand-in, nothing feeding the CNN channel stack even offline. `anemoi.data.satellite.generate_satellite_crop()` fills the stand-in role `data/synthetic.py` plays for `GriddedFields`: a storm-relative, 5-channel `(IR, WV, VIS, SST, rain rate)` image at any size, with a directionally honest intensity relationship — colder IR/WV brightness temperature and heavier rain rate toward the center for a more intense storm, matching deeper, better-organized eyewall convection. Not a simulation of real convection.
+
+```python
+from anemoi.data.satellite import generate_satellite_crop, crop_to_cnn_input
+crop = generate_satellite_crop("AL092026", valid_time, max_wind_kt=110.0, size=64)
+batch = crop_to_cnn_input(crop)          # (1, 5, 64, 64) numpy array
+```
+
+No torch dependency in this module — `crop_to_cnn_input()` returns plain numpy; a caller with the torch extra installed wraps it with `torch.from_numpy()`. The `goes` source was already registered in `data/sources.py` (operational role, not opportunistic — geostationary coverage, unlike microwave/dropsonde) with its availability/scheduling fully modeled; this closes the data-generation gap, not the scheduling one. Real GOES ingestion (actual ABI imagery, real storm-relative cropping) remains future work alongside GRIB2 ingestion — see [Roadmap](Roadmap) §1.
 
 ---
 

@@ -51,6 +51,7 @@ rather than `test_select_nwp_cycle_2`. When one fails, the name should tell you 
 | `test_postprocess.py` | Cone construction and fallback; PDF; landfall; RI |
 | `test_tags.py` | Tag validation; v2.1 additions |
 | `test_synthetic.py` | Generator reproducibility and statistics |
+| `test_satellite.py` | Synthetic GOES crop shape/channels; intensity-dependent structure; CNN integration |
 | `test_models.py` | Architecture shapes and latent contracts (**needs torch**) |
 
 ---
