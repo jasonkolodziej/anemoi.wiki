@@ -93,6 +93,8 @@ from anemoi.data.besttrack import recalibrate_from_pairs
 noise = recalibrate_from_pairs([(working_fix, final_fix), ...])
 ```
 
+`anemoi.data.atcf` now supplies the real pairs: `parse_bdeck()` for the working side, `data.hurdat2.parse_hurdat2()` for the final side, and `pair_by_valid_time(working_track, final_track)` to match them by `storm_id` + `valid_time` before handing the result to `recalibrate_from_pairs()`. `test_atcf.py::test_recalibration_from_real_parsed_pairs_measures_nonzero_error` demonstrates the full chain. Not yet wired as the default source for Stage B recalibration — that's pointing it at a real archive file, tracked the same way as [Roadmap](Roadmap) §1's storm-archive row.
+
 > Quantisation means a small perturbation sometimes leaves a position unchanged. That is faithful to the real product, not a bug — `test_quantisation_can_leave_a_position_unchanged` pins the behaviour so nobody "fixes" it later.
 
 ---

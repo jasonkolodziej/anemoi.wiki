@@ -35,6 +35,7 @@ rather than `test_select_nwp_cycle_2`. When one fails, the name should tell you 
 | `test_sources.py` | Role assignment; operational guard |
 | `test_besttrack.py` | Working/final separation; emulator statistics; recalibration |
 | `test_hurdat2.py` | HURDAT2 parsing; synoptic-hour filtering; missing-field handling |
+| `test_atcf.py` | b-deck/TC-Vitals parsing; unit conversion; working/final pairing + recalibration |
 | `test_availability.py` | Publication timing; outages; opportunistic feeds |
 | `test_scheduler.py` | Cycle timeline; vitals gating; load shedding; deadlines |
 | `test_curriculum.py` | Stage A/B ordering; flavor rules; deployability |
