@@ -22,7 +22,7 @@ src/anemoi/
 │   ├── synthetic.py      stand-in data generator with a deliberate GDAS bias
 │   ├── satellite.py      synthetic GOES crops -> CNN channel stack (no torch dep)
 │   ├── real_gridded.py   real ERA5 (Zarr) + GDAS/GFS (GRIB2) -> GriddedFields
-│   ├── gridded_cache.py  source-agnostic concurrent fetch + disk cache engine (#22)
+│   ├── gridded_cache.py  source-agnostic concurrent fetch + disk cache engine, plus durable R2 archive sync (#22)
 │   ├── era5_cache.py     era5-specific fetch fn over gridded_cache (Stage A)
 │   └── gdas_cache.py     gdas-specific fetch fn over gridded_cache (Stage B)
 ├── models/
@@ -70,9 +70,9 @@ Also at the repo root: `configs/` (three YAML files, see [Configuration Referenc
 | `LatencyOracle` | `data.availability` | Default implementation with override and outage injection |
 | `CycleInputs`, `InputStatus` | `data.availability` | Resolved input set; required/optional/opportunistic |
 | `GriddedFields`, `FeatureSet` | `data.features` | Flavor-tagged fields and derived scalars |
-| `FetchTask`, `FetchCacheReport`, `run_fetch_cache()` | `data.gridded_cache` | Source-agnostic concurrent fetch + disk cache engine (#22) |
+| `FetchTask`, `FetchCacheReport`, `run_fetch_cache()`, `SyncReport`, `sync_cache_to_archive()` | `data.gridded_cache` | Source-agnostic concurrent fetch + disk cache engine, plus durable-archive sync (#22) |
 | `run_fetch_cache()` | `data.era5_cache` | ERA5/Stage A fetch fn over `data.gridded_cache` |
-| `run_fetch_cache()` | `data.gdas_cache` | GDAS/Stage B fetch fn over `data.gridded_cache` |
+| `run_fetch_cache()`, `GDAS_ARCHIVE_START` | `data.gdas_cache` | GDAS/Stage B fetch fn over `data.gridded_cache`; filters fixes before the real archive's verified 2021-01-01 start |
 | `Normalizer` | `data.features` | Flavor-locked standardisation |
 | `Split`, `SplitAssignment` | `data.splits` | Storm-wise split membership |
 | `storm_relative_sequence()`, `displacement_nm()` | `data.storm_relative` | Storm-relative coordinate transform for track sequences |

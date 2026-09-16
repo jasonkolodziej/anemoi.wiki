@@ -32,7 +32,7 @@ sources.assert_not_operational("era5")
 |---|---|---|---|---|---|
 | `besttrack_working` | [NHC ATCF (a-/b-deck, TC-Vitals)](https://ftp.nhc.noaa.gov/atcf/) | ~45–90 min | Operational | ATCF text | Permanent |
 | `besttrack_final` | [NHC / NOAA (HURDAT2)](https://www.nhc.noaa.gov/data/hurdat/) | Post-season | **Labels only** | CSV / ATCF | Permanent |
-| `gdas_gfs` | [NOAA NOMADS](https://nomads.ncep.noaa.govcd) (live cycle feed); [AWS Open Data](https://registry.opendata.aws/noaa-gfs-bdp-pds/) (bulk archival mirror, byte-range GRIB2) | ~3.5–4 h | Operational | GRIB2 | 2015– archived; rolling 2 yr hot |
+| `gdas_gfs` | [NOAA NOMADS](https://nomads.ncep.noaa.govcd) (live cycle feed); [AWS Open Data](https://registry.opendata.aws/noaa-gfs-bdp-pds/) (bulk archival mirror, byte-range GRIB2) | ~3.5–4 h | Operational | GRIB2 | 2021-01-01–present in the archival mirror (verified via direct S3 listing; no documented retention policy either way — see below) |
 | `era5` | [Google ARCO-ERA5](https://cloud.google.com/storage/docs/public-datasets/era5) (Zarr, anonymous); [Copernicus CDS](https://cds.climate.copernicus.eu) (origin) | ~5 days (ERA5T) | **Pretrain only** | Zarr | Rolling 10 yr + permanent storm extracts |
 | `goes` | [NOAA AWS / GCS (GOES-18/19)](https://registry.opendata.aws/noaa-goes/) | ~5–20 min | Operational | NetCDF / Zarr | Rolling 1 yr raw; permanent crops |
 | `ndbc` | [NDBC buoy / C-MAN](https://www.ndbc.noaa.gov) | ~15 min–1 h | Operational | JSON / NetCDF | Rolling 3 yr |
@@ -42,6 +42,10 @@ sources.assert_not_operational("era5")
 | `ensemble_perturbations` | [GEFS / ECMWF EPS]`` | ~4–6 h | Operational | GRIB2 | Rolling 1 yr |
 
 **Retention note.** Raw imagery retention stays rolling for cost, but storm-relative crops are retained permanently so the CNN training archive grows beyond the rolling window. This reconciles the retention policy with the multi-decade splits — v2's 1-year GOES retention contradicted its own 1980–2025 training plan.
+
+**`gdas_gfs`'s retention is a real, verified correction, not a rounding error.** An earlier version of this table (and `data/sources.py`) claimed GDAS was archived from 2015. Checked directly against `noaa-gfs-bdp-pds` (S3 `list-type=2` listing, 2026-09-16): real coverage starts 2021-01-01. `configs/curriculum.yaml`'s old `stage_b.season_range: [2015, 2019]` covered a period with zero real data as a result — every fix in it 404'd. No retention policy is documented for this bucket in either direction (AWS's Open Data Registry page, its YAML, and NOAA's general Big Data Program FAQ all say retention "varies by dataset," with no bucket-specific statement); don't confuse it with the older, Unidata-maintained `noaa-gfs-pds`, which *does* document an explicit rolling 4-week window — that policy is for a different bucket than this project reads from.
+
+Given the undocumented retention, the project does not depend on NOAA's live bucket as the system of record for Stage B: `data.gdas_cache.run_fetch_cache` now filters out fixes before `GDAS_ARCHIVE_START` (2021-01-01) by default, `stage_b.season_range` is corrected to `[2021, 2023]`, and `anemoi gdas-cache --sync-archive` backfills the fetch cache into the same durable R2 bucket `tracking.checkpoint_store` uses — see [Training Architecture](Training-Architecture)'s "Durable archive" section.
 
 ---
 
