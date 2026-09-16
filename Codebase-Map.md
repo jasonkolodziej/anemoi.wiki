@@ -7,7 +7,7 @@ src/anemoi/
 ├── __init__.py           version, Flavor, Role, cycle_label, select_nwp_cycle
 ├── time_utils.py         synoptic arithmetic; the t−6 NWP selection rule
 ├── geo.py                great-circle distance, bearings, cross/along-track
-├── cli.py                schedule / sources / cycle / splits / ablation / era5-cache / gdas-cache / train (--model lstm|cnn|transformer)
+├── cli.py                schedule / sources / cycle / splits / ablation / era5-cache / gdas-cache / train (--model lstm|cnn|transformer|gnn)
 ├── branding.py           wind-god registry: god <-> architecture, colours, modules
 ├── data/
 │   ├── sources.py        source registry with latency + role; operational guard
@@ -40,7 +40,8 @@ src/anemoi/
 │   ├── noise_sensitivity.py  #12 WorkingTrackNoise sensitivity harness
 │   ├── real_run.py       real Stage A/B curriculum for the LSTM baseline (#22) -- track-only, no gridded cache needed
 │   ├── real_run_cnn.py   real Stage A/B curriculum for the CNN baseline (#22) -- reads cached GriddedFields as its channel stack
-│   └── real_run_transformer.py  same for Transformer -- real 41x41 crop trimmed to the model's fixed 40x40 grid
+│   ├── real_run_transformer.py  same for Transformer -- real 41x41 crop trimmed to the model's fixed 40x40 grid
+│   └── real_run_gnn.py   same for GNN -- cached grid treated as a lattice mesh, block-diagonal batched
 ├── tracking/
 │   ├── tags.py               run tags incl. input_flavor, nwp_cycle_lag
 │   ├── registry.py           MLflow-optional registry; model-set pinning
@@ -84,6 +85,7 @@ Also at the repo root: `configs/` (three YAML files, see [Configuration Referenc
 | `StageSamples`, `build_stage_samples()`, `run_lstm_curriculum()`, `boundaries_for_flavor()` | `training.real_run` | Real Stage A/B curriculum runner for the LSTM baseline (#22); durable checkpoint upload every stage |
 | `CnnStageSamples`, `build_cnn_samples()`, `run_cnn_curriculum()` | `training.real_run_cnn` | CNN analog -- `x` is the real cached GriddedFields channel stack, not a track sequence |
 | `TransformerStageSamples`, `build_transformer_samples()`, `run_transformer_curriculum()` | `training.real_run_transformer` | Transformer analog -- same channel stack, trimmed to the model's fixed grid size |
+| `MeshTopology`, `build_mesh_topology()`, `batch_graph()`, `run_gnn_curriculum()` | `training.real_run_gnn` | GNN analog -- cached grid treated as a lattice mesh, block-diagonal batched across samples |
 | `NoiseSensitivityReport`, `run_noise_sensitivity()` | `training.noise_sensitivity` | #12 WorkingTrackNoise sensitivity |
 | `ModelSpec` | `models.base` | Architecture-independent I/O contract |
 | `WindGod`, `GODS`, `god()` | `branding` | Sub-brand registry; architecture <-> god name and colour |

@@ -28,7 +28,9 @@ CNN has one too (`training.real_run_cnn.run_cnn_curriculum`, `anemoi train --mod
 
 Transformer has one too (`training.real_run_transformer.run_transformer_curriculum`, `anemoi train --model transformer`) — same real cached-field channel stack as CNN, but the patch-embedding architecture isn't resolution-agnostic, so the real 41×41 cached crop is trimmed to the model's fixed 40×40 grid size (divisible by patch size). The synoptic-regime head is computed but not supervised — no real regime labels exist yet.
 
-GNN/PINN have no real runner yet; each needs its own data-loading design against the cached `GriddedFields` (graph construction over the grid / environment vector + a base model's candidate track respectively) before it can train for real the same way.
+GNN has one too (`training.real_run_gnn.run_gnn_curriculum`, `anemoi train --model gnn`) — no real station/buoy network exists to supply the "irregular mesh" `build_gnn`'s docstring frames as the intended input, so this treats the same real cached grid as a lattice mesh instead: cells subsampled every 4 in each direction become nodes (10 field values + row/col offset from centre — 12 features, matching `build_gnn`'s own `node_features=12` default exactly), 4-connectivity gives the edges (3 features, matching `edge_features=3` exactly). Samples batch the standard block-diagonal way (concatenate node blocks, offset each sample's edge indices) rather than one graph at a time — `build_gnn`'s own `index_add_`-based implementation (not PyG) supports this without any change.
+
+PINN has no real runner yet — it needs an environment vector plus a base model's candidate track to correct, before it can train for real the same way.
 
 ### Parallel
 
