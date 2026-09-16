@@ -153,7 +153,7 @@ fields = gdas_to_gridded_fields(messages, center_lat, center_lon, valid_time)
 
 Neither source has OHC; GDAS's atmospheric GRIB2 file additionally has no SST. Both are named placeholder constants (`OHC_PLACEHOLDER_KJ_CM2`, `GDAS_SST_PLACEHOLDER_C`), documented in the function docstrings, not silent approximations.
 
-**Optional extra:** `uv sync --extra gridded` (xarray, zarr, gcsfs, eccodes, requests — all pure-Python wheels, no system `eccodes` install needed). **Not yet wired as the default source** for the CLI/API/demo, matching HURDAT2/ATCF/satellite's scope below — `data/synthetic.py` remains the default. Network-touching tests are opt-in (`ANEMOI_RUN_NETWORK_TESTS=1`), so the default suite stays offline.
+**Optional extra:** `uv sync --extra gridded` (xarray, zarr, gcsfs, eccodes, requests). ERA5 needs no system package; GDAS's `eccodes` PyPI package is bindings only and needs the real `libeccodes` library separately (`sudo apt-get install libeccodes0` on Debian/Ubuntu — see `docs/train_infrastructure.md`, this corrects an earlier wrong "no system install needed" claim here). **Not yet wired as the default source** for the CLI/API/demo, matching HURDAT2/ATCF/satellite's scope below — `data/synthetic.py` remains the default. Network-touching tests are opt-in (`ANEMOI_RUN_NETWORK_TESTS=1`), so the default suite stays offline.
 
 ---
 
