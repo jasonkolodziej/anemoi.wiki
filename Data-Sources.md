@@ -36,8 +36,8 @@ sources.assert_not_operational("era5")
 | `era5` | [Google ARCO-ERA5](https://cloud.google.com/storage/docs/public-datasets/era5) (Zarr, anonymous); [Copernicus CDS](https://cds.climate.copernicus.eu) (origin) | ~5 days (ERA5T) | **Pretrain only** | Zarr | Rolling 10 yr + permanent storm extracts |
 | `goes` | [NOAA AWS / GCS (GOES-18/19)](https://registry.opendata.aws/noaa-goes/) | ~5–20 min | Operational | NetCDF / Zarr | Rolling 1 yr raw; permanent crops |
 | `ndbc` | [NDBC buoy / C-MAN](https://www.ndbc.noaa.gov) | ~15 min–1 h | Operational | JSON / NetCDF | Rolling 3 yr |
-| `dropsonde` | [NOAA / AFRC] `Seek source` | Event-driven, 1–3 h | Operational (opportunistic) | BUFR / NetCDF | Permanent |
-| `microwave` | [RSS / CIMSS] `Seek source` | 1–4 h, orbit-dependent | Operational (opportunistic) | HDF5 | Rolling 2 yr + permanent crops |
+| `dropsonde` | [NOAA / AFRC](ftp://ftp.aoml.noaa.gov/hrd/pub/data/dropsonde) Live/ongoing (anonymous FTP, no registration): operationally-processed, high-res GPS dropwindsonde data from NOAA and USAF 53rd Weather Reconnaissance Squadron hurricane-season flights, organized by year/storm folder (e.g. HURR03/operproc/). | Event-driven, 1–3 h | Operational (opportunistic) | BUFR / NetCDF | Permanent |
+| `microwave` | [RSS / CIMSS](ftp.remss.com) | 1–4 h, orbit-dependent | Operational (opportunistic) | HDF5 | Rolling 2 yr + permanent crops |
 | `sst_ohc` | [NOAA / Copernicus] | ~1 day | Operational | NetCDF | Rolling 5 yr |
 | `ensemble_perturbations` | [GEFS / ECMWF EPS]`` | ~4–6 h | Operational | GRIB2 | Rolling 1 yr |
 
