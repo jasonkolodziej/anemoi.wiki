@@ -7,7 +7,7 @@ src/anemoi/
 ├── __init__.py           version, Flavor, Role, cycle_label, select_nwp_cycle
 ├── time_utils.py         synoptic arithmetic; the t−6 NWP selection rule
 ├── geo.py                great-circle distance, bearings, cross/along-track
-├── cli.py                schedule / sources / cycle / splits / ablation / era5-cache
+├── cli.py                schedule / sources / cycle / splits / ablation / era5-cache / gdas-cache
 ├── branding.py           wind-god registry: god <-> architecture, colours, modules
 ├── data/
 │   ├── sources.py        source registry with latency + role; operational guard
@@ -22,7 +22,9 @@ src/anemoi/
 │   ├── synthetic.py      stand-in data generator with a deliberate GDAS bias
 │   ├── satellite.py      synthetic GOES crops -> CNN channel stack (no torch dep)
 │   ├── real_gridded.py   real ERA5 (Zarr) + GDAS/GFS (GRIB2) -> GriddedFields
-│   └── era5_cache.py     concurrent real-ERA5 fetch + local disk cache (#22)
+│   ├── gridded_cache.py  source-agnostic concurrent fetch + disk cache engine (#22)
+│   ├── era5_cache.py     era5-specific fetch fn over gridded_cache (Stage A)
+│   └── gdas_cache.py     gdas-specific fetch fn over gridded_cache (Stage B)
 ├── models/
 │   ├── base.py           lazy require_torch(), ModelSpec, DEFAULT_LEADS
 │   ├── lstm.py cnn.py transformer.py gnn.py pinn.py
@@ -52,7 +54,7 @@ src/anemoi/
     └── probabilistic.py  CRPS, Brier, spread-skill, rank histogram
 ```
 
-Also at the repo root: `configs/` (three YAML files, see [Configuration Reference](Configuration-Reference)), `tests/` (19 files, see [Testing](Testing)), `docs/`, `README.md`, `PLAN.md`.
+Also at the repo root: `configs/` (three YAML files, see [Configuration Reference](Configuration-Reference)), `tests/` (19 files, see [Testing](Testing)), `docs/`, `slurm/` (SLURM-equivalent job scripts for data-ingest jobs -- `#SBATCH`-headered, `sbatch`-submittable on a real cluster; `run_local.sh` emulates `sbatch` via `tmux` on the current single-VM setup, see `slurm/README.md`), `README.md`, `PLAN.md`.
 
 ---
 
@@ -68,7 +70,9 @@ Also at the repo root: `configs/` (three YAML files, see [Configuration Referenc
 | `LatencyOracle` | `data.availability` | Default implementation with override and outage injection |
 | `CycleInputs`, `InputStatus` | `data.availability` | Resolved input set; required/optional/opportunistic |
 | `GriddedFields`, `FeatureSet` | `data.features` | Flavor-tagged fields and derived scalars |
-| `FetchTask`, `FetchCacheReport`, `run_fetch_cache()` | `data.era5_cache` | Concurrent real-ERA5 fetch + local disk cache (#22) |
+| `FetchTask`, `FetchCacheReport`, `run_fetch_cache()` | `data.gridded_cache` | Source-agnostic concurrent fetch + disk cache engine (#22) |
+| `run_fetch_cache()` | `data.era5_cache` | ERA5/Stage A fetch fn over `data.gridded_cache` |
+| `run_fetch_cache()` | `data.gdas_cache` | GDAS/Stage B fetch fn over `data.gridded_cache` |
 | `Normalizer` | `data.features` | Flavor-locked standardisation |
 | `Split`, `SplitAssignment` | `data.splits` | Storm-wise split membership |
 | `storm_relative_sequence()`, `displacement_nm()` | `data.storm_relative` | Storm-relative coordinate transform for track sequences |
