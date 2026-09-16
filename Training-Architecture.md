@@ -20,6 +20,8 @@ Cheap models first, so failures surface early. Lower peak GPU memory, easier deb
 
 **Local (non-cloud) runs.** `training.device.get_device()` picks MPS on Apple Silicon, then CUDA, then CPU — no cloud provisioning needed for this mode's actual use case. The transformer builder defaults to ~4.8M parameters; #9's capacity ablation and #12's noise-sensitivity comparison are both small/short enough to run this way rather than on rented GPU compute. See [Storage and Versioning](Storage-and-Versioning) for what *does* need real GPU-hours (#22's full Stage A/B run).
 
+**Cloud (#22) runs.** One Spot L4 GPU VM (`anemoi-train-1`, GCP project `anemoi-training`, `us-central1` — co-located with ARCO-ERA5, which is what actually drives the data-fetch phase's wall clock, not the GPU) runs all five Group 1 models concurrently — this single GPU, not the 5+-worker cluster this page describes above, is what "parallel mode" actually needs at the model sizes #9 measured. Full setup: [docs/train_infrastructure.md](https://github.com/jasonkolodziej/anemoi/blob/main/docs/train_infrastructure.md) in the main repo.
+
 ### Parallel
 
 **Use case:** production retraining, pre-season refreshes, hyperparameter sweeps.
