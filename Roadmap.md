@@ -30,15 +30,17 @@ The first production task. Interfaces to satisfy: `GriddedFields`, `Track`, `Ava
 
 ---
 
-## 3. Recalibrate the working-track noise model
+## 3. Recalibrate the working-track noise model — measured, not load-bearing at this precision
 
-`WorkingTrackNoise` defaults (15 nm, 5 kt, 3 mb) are documented placeholders from the scope. `recalibrate_from_pairs()` measures the real values from archived working/final pairs. Until that runs, Stage B is fine-tuning against a guess at the operational noise floor.
+`WorkingTrackNoise` defaults (15 nm, 5 kt, 3 mb) are documented placeholders from the scope. `recalibrate_from_pairs()` measures the real values from archived working/final pairs, but needs real paired data at #17-scale to run against.
 
-The published estimates say the guess is optimistic. Torn & Snyder (2012) put satellite-only intensity uncertainty near 10–12 kt and pressure at 7–12 mb — roughly double the defaults. They also find the error is **intensity-dependent**, which the scalar-RMS emulator cannot express. Making `WorkingTrackNoise` a function of intensity is a small change and probably worth doing at the same time as recalibration.
+The published estimates said the guess might be optimistic. Torn & Snyder (2012) put satellite-only intensity uncertainty near 10–12 kt and pressure at 7–12 mb — roughly double the defaults. They also find the error is **intensity-dependent**, which the scalar-RMS emulator cannot express — that gap is real and still open (see below), independent of the sensitivity finding.
 
-> **This is a prerequisite, not a nicety.** Emanuel & Zhang (2016) find that intensity error growth over the first few days is dominated by **initial-intensity error** — precisely what the emulator perturbs, at precisely the leads the promotion gates score. An emulator wrong by a factor of two is misrepresenting the dominant error source. See [References](References).
+> Emanuel & Zhang (2016) find that intensity error growth over the first few days is dominated by **initial-intensity error** — precisely what the emulator perturbs, at precisely the leads the promotion gates score. This is why the question was worth measuring rather than assuming. See [References](References).
 
-`WorkingTrackNoise.from_literature()` ships the Torn & Snyder values as an opt-in alternative, so you can measure how sensitive Stage B is to the noise assumption before real paired data exists. If fine-tuned performance moves materially between it and the defaults, the emulator is load-bearing and recalibration cannot wait. The defaults are deliberately unchanged — they are what §4.6.2 specifies, and moving them silently would change Stage B without a recorded decision.
+`training.noise_sensitivity.run_noise_sensitivity()` measured it on real HURDAT2 data (same LSTM-proxy methodology as the [capacity ablation](#4-open-technical-questions)): training a fixed architecture on default- vs. literature-noise emulated inputs, evaluated against a fixed literature-noise validation set, moved validation loss by **+0.21%** — not load-bearing at a 5% threshold, confirmed by a per-target-dimension breakdown so the aggregate metric isn't hiding a larger effect in one channel. Full results: [docs/noise_sensitivity.md](https://github.com/jasonkolodziej/anemoi/blob/main/docs/noise_sensitivity.md).
+
+**Decision: recalibration can reasonably wait** for real paired working/final data rather than being treated as a Stage B blocker. The intensity-dependence gap is unaffected by this finding and remains open: `WorkingTrackNoise` is still a single scalar RMS on both sides of the comparison, and representing category-dependent error is a `besttrack` change that needs real paired data to fit against regardless.
 
 ---
 

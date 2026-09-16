@@ -33,7 +33,8 @@ src/anemoi/
 │   ├── orchestrator.py   sequential/parallel wave scheduling
 │   ├── triggers.py       retrain triggers + derived-model cascade
 │   ├── device.py         MPS/CUDA/CPU selection for local (non-cloud) runs
-│   └── capacity_ablation.py  #9 capacity-vs-sample-size ablation harness
+│   ├── capacity_ablation.py  #9 capacity-vs-sample-size ablation harness
+│   └── noise_sensitivity.py  #12 WorkingTrackNoise sensitivity harness
 ├── tracking/
 │   ├── tags.py               run tags incl. input_flavor, nwp_cycle_lag
 │   ├── registry.py           MLflow-optional registry; model-set pinning
@@ -71,6 +72,7 @@ Also at the repo root: `configs/` (three YAML files, see [Configuration Referenc
 | `storm_relative_sequence()`, `displacement_nm()` | `data.storm_relative` | Storm-relative coordinate transform for track sequences |
 | `augment_track()` | `data.besttrack` | Augmentation: independently re-emulated working tracks per FINAL storm |
 | `AblationCell`, `AblationReport`, `run_capacity_ablation()` | `training.capacity_ablation` | #9 capacity-vs-sample-size ablation |
+| `NoiseSensitivityReport`, `run_noise_sensitivity()` | `training.noise_sensitivity` | #12 WorkingTrackNoise sensitivity |
 | `ModelSpec` | `models.base` | Architecture-independent I/O contract |
 | `WindGod`, `GODS`, `god()` | `branding` | Sub-brand registry; architecture <-> god name and colour |
 | `StageSpec`, `Curriculum`, `CurriculumRun` | `training.curriculum` | Two-stage training |
