@@ -24,9 +24,9 @@ The first production task. Interfaces to satisfy: `GriddedFields`, `Track`, `Ava
 
 ---
 
-## 2. Wire load shedding through
+## 2. Wire load shedding through — done
 
-`CyclePlan.load_shed` is set and flagged, but `run_cycle` does not yet reduce the requested member count. Connecting it to the ensemble generator is a small change and **should happen before any live use** — otherwise the plan claims it will hold the advisory and the execution does not.
+~~`CyclePlan.load_shed` is set and flagged, but `run_cycle` does not yet reduce the requested member count.~~ Done: `CyclePlan.requested_ensemble_members` carries the reduced count, and `run_cycle` passes it to both the ensemble generator and the climatological fallback, with `load_shed:members=N` appended to `CycleOutput.flags` so the reduction is visible on the payload rather than only on the plan. See [Inference-Cycle § Load shedding](Inference-Cycle#load-shedding) and `jasonkolodziej/anemoi#8`.
 
 ---
 
@@ -107,7 +107,7 @@ For the 2026 season NHC is issuing an **experimental cone built from ellipses ra
 1. HURDAT2 + ATCF ingestion → real `Track` objects. Run `recalibrate_from_pairs`.
 2. GRIB2 readers for GDAS → real `GriddedFields`. Verify dual-flavor parity holds on real data.
 3. Season replay harness against the `AvailabilityOracle` protocol. Validate the timing layer on real arrival times.
-4. Wire load shedding through to the ensemble generator.
+4. ~~Wire load shedding through to the ensemble generator.~~ Done — see §2 above.
 5. Stage A pretrain on ERA5. Measure whether the transformer's capacity is justified before scaling up.
 6. Stage B fine-tune. Stand up the skew audit immediately — it is meaningless without both flavors running.
 7. Backtest with rank histograms and spread-skill per lead. Decide on `extra_conditioning_dim` from that evidence.

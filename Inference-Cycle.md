@@ -137,7 +137,7 @@ plan.degraded                    # True
 
 `allow_load_shedding=False` disables it. `test_load_shedding_can_be_disabled_and_then_the_deadline_is_missed` documents the trade explicitly rather than leaving it implied.
 
-> **Not yet wired.** `CyclePlan.load_shed` is set and flagged, but `run_cycle` does not yet reduce the requested member count. See [Roadmap](Roadmap).
+`plan.requested_ensemble_members` is what actually makes the reduction real: `DEFAULT_ENSEMBLE_MEMBERS` (20) normally, `REDUCED_ENSEMBLE_MEMBERS` (10) once `load_shed` is set. `run_cycle` passes it to the ensemble generator on every call, and to the climatological fallback if the generator raises — so a shed cycle actually runs a smaller ensemble rather than just carrying a flag that nothing downstream reads. A shed cycle also gets `load_shed:members=N` appended to `CycleOutput.flags`, consistent with "degradation is always flagged, never silent."
 
 ---
 
@@ -151,6 +151,8 @@ plan = plan_cycle(t, oracle)
 output = run_cycle(plan, initial_fix, deterministic_fn, ensemble_fn)
 output.payload()
 ```
+
+`ensemble_fn` takes the deterministic forecast **and** the requested member count: `Callable[[DeterministicForecast, int], list[EnsembleMember]]`. A caller that also accepts a user-requested size (the CLI's `--members`, the API's `members` field) should pass `min(user_requested, n)` so a user ceiling is still honored but load shedding's reduction can never be overridden upward.
 
 Guardrails run before any model:
 
