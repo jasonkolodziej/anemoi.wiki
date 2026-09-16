@@ -30,7 +30,8 @@ src/anemoi/
 │   ├── curriculum.py     Stage A/B; assert_deployable
 │   ├── promotion.py      validation-only gates; TestSetBudget
 │   ├── orchestrator.py   sequential/parallel wave scheduling
-│   └── triggers.py       retrain triggers + derived-model cascade
+│   ├── triggers.py       retrain triggers + derived-model cascade
+│   └── device.py         MPS/CUDA/CPU selection for local (non-cloud) runs
 ├── tracking/
 │   ├── tags.py               run tags incl. input_flavor, nwp_cycle_lag
 │   ├── registry.py           MLflow-optional registry; model-set pinning

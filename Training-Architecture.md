@@ -18,6 +18,8 @@ Cheap models first, so failures surface early. Lower peak GPU memory, easier deb
 
 > v2's stated sequential order **omitted the fusion model entirely**. It is included here, and `test_sequential_schedule_includes_fusion` guards against the omission returning.
 
+**Local (non-cloud) runs.** `training.device.get_device()` picks MPS on Apple Silicon, then CUDA, then CPU — no cloud provisioning needed for this mode's actual use case. The transformer builder defaults to ~4.8M parameters; #9's capacity ablation and #12's noise-sensitivity comparison are both small/short enough to run this way rather than on rented GPU compute. See [Storage and Versioning](Storage-and-Versioning) for what *does* need real GPU-hours (#22's full Stage A/B run).
+
 ### Parallel
 
 **Use case:** production retraining, pre-season refreshes, hyperparameter sweeps.
