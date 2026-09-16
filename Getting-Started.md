@@ -15,6 +15,8 @@ cd anemoi
 uv sync                      # core: numpy + pyyaml
 uv sync --extra torch        # add the model implementations
 uv sync --extra tracking     # add MLflow
+uv sync --extra gridded      # add real ERA5 (Zarr) + GDAS/GFS (GRIB2) readers
+uv sync --extra storage      # add S3/R2 checkpoint upload/download (boto3)
 uv sync --extra all          # everything, including pytest and ruff
 ```
 

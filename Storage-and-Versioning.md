@@ -4,6 +4,34 @@ Scope v2.1 §9.
 
 ---
 
+## Checkpoint store (implemented)
+
+`tracking/checkpoint_store.py` implements the real, working slice of this
+page's "Warm" tier and `checkpoints/` hierarchy entry: durable upload/download
+against an S3-compatible endpoint — Cloudflare R2 or AWS S3 — behind a small
+duck-typed client surface, the same pattern `ModelRegistry` uses for its
+MLflow client (see [Model Registry](Model-Registry)). The rest of this page's
+hierarchy (DVC, ZFS NAS, PostgreSQL-backed MLflow server) remains the target
+architecture, not yet built.
+
+```python
+from anemoi.tracking.checkpoint_store import CheckpointStore, S3Config
+
+store = CheckpointStore(S3Config.from_env())   # reads S3_ARTIFACT_* -- see example.env
+uri = store.upload("stage_a_lstm.pt", "lstm/stage_a/v1.pt")   # -> s3://<bucket>/lstm/stage_a/v1.pt
+store.download(uri, "restored.pt")
+```
+
+`S3Config.from_env()` reads `S3_ARTIFACT_API_ENDPOINT`, `S3_ARTIFACT_BUCKET`,
+`S3_ARTIFACT_ACCESS_KEYID` and `S3_ARTIFACT_SECRET_ACCESS_KEY` — copy
+`example.env` to `.env` (gitignored) and fill in real R2/S3 credentials.
+Needs the optional `storage` extra (`uv sync --extra storage`, boto3).
+
+This is what `training.curriculum.StageResult.checkpoint_uri` is meant to
+hold once a real training run exists — see the Models row of PLAN.md §4.
+
+---
+
 ## Hierarchy
 
 ```

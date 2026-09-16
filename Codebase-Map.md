@@ -32,8 +32,9 @@ src/anemoi/
 │   ├── orchestrator.py   sequential/parallel wave scheduling
 │   └── triggers.py       retrain triggers + derived-model cascade
 ├── tracking/
-│   ├── tags.py           run tags incl. input_flavor, nwp_cycle_lag
-│   └── registry.py       MLflow-optional registry; model-set pinning
+│   ├── tags.py               run tags incl. input_flavor, nwp_cycle_lag
+│   ├── registry.py           MLflow-optional registry; model-set pinning
+│   └── checkpoint_store.py   S3/R2-compatible durable checkpoint storage
 ├── inference/
 │   ├── scheduler.py      cycle timeline, vitals gating, load shedding
 │   ├── cycle.py          execution with degraded modes
@@ -72,6 +73,7 @@ Also at the repo root: `configs/` (three YAML files, see [Configuration Referenc
 | `RetrainJob`, `Reason`, `SeasonState` | `training.triggers` | Trigger output |
 | `RunTags` | `tracking.tags` | Validated MLflow tags |
 | `ModelRegistry`, `ModelVersion`, `Stage` | `tracking.registry` | Versioning and pinning |
+| `CheckpointStore`, `S3Config` | `tracking.checkpoint_store` | S3/R2-compatible durable checkpoint storage |
 | `StageBudget`, `CyclePlan`, `ScheduledStage` | `inference.scheduler` | Cycle timeline |
 | `DeterministicForecast`, `CycleOutput` | `inference.cycle` | Anemoi-Core output and payload |
 | `EnsembleMember`, `ConeSegment`, `ForecastProducts` | `inference.postprocess` | Anemoi-Spread products |
@@ -96,6 +98,7 @@ Every one names the section it enforces, so a stack trace points at the policy.
 | `PromotionError` | `training.promotion` | Wrong split, wrong flavor, or budget exhausted |
 | `OrchestrationError` | `training.orchestrator` | Unknown model, or a dependency does not resolve |
 | `RegistryError` | `tracking.registry` | Bad flavor, missing signature, or incoherent pin |
+| `CheckpointStoreError` | `tracking.checkpoint_store` | Missing S3/R2 credentials, missing local file, or a URI outside the configured bucket |
 | `CycleAbandoned` | `inference.scheduler` | A required input never arrived |
 | `CycleError` | `inference.cycle` | Guardrail violated during execution |
 | `DriftError` | `monitoring.drift` | Wrong reference flavor, or too few samples |
