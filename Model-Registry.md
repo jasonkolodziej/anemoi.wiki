@@ -147,4 +147,39 @@ Tracking must never fail a training run. `test_mlflow_failure_degrades_to_local_
 
 ---
 
+## Real MLflow server and client (optional, alongside local JSON)
+
+A real MLflow server now exists to point at: `docker/mlflow/` (Docker
+Compose, Postgres backend store, R2-backed artifact store reusing
+`tracking.checkpoint_store`'s same bucket/credentials under a
+`mlflow-artifacts/` prefix). `tracking.mlflow_client
+.mlflow_client_from_env()` builds a real `mlflow.tracking.MlflowClient`
+from `MLFLOW_TRACKING_URI` and is wired into `cli.cmd_train`/
+`cmd_train_schedule`'s `ModelRegistry` construction -- set the env var and
+a real training run mirrors to MLflow automatically, alongside the local
+JSON store it always writes regardless. Unset (or mlflow not installed),
+it returns `None`, which `ModelRegistry` already treats identically to
+"MLflow unreachable" above.
+
+If the server sits behind a Cloudflare Tunnel gated by Cloudflare Access
+(the intended real deployment, not exposing it directly), MLflow's REST
+client has no built-in way to attach the required service-token headers --
+`tracking.cloudflare_access.CloudflareAccessRequestHeaderProvider` fills
+that gap as a real MLflow plugin (`mlflow.request_header_provider` entry
+point in `pyproject.toml`), discovered and applied automatically to every
+outgoing request once `CF_ACCESS_CLIENT_ID`/`CF_ACCESS_CLIENT_SECRET` are
+set -- a no-op otherwise, so it's harmless against a server not behind
+Access.
+
+**A real gap this surfaced, not yet fixed:** `_mirror`'s calls above don't
+actually match the real `MlflowClient` API -- e.g. `create_model_version
+(name, version.version)` passes a local integer version number where the
+real client's second positional arg is `source`, an artifact URI string.
+This was dormant (never actually exercised) until a real client could be
+constructed at all; the broad exception handling means it still won't
+crash a training run, but nothing meaningful currently lands in MLflow's
+model registry via these specific calls. See `docker/mlflow/README.md`.
+
+---
+
 Related: [Experiment Tracking](Experiment-Tracking) · [Retraining Triggers](Retraining-Triggers) · [Training Architecture](Training-Architecture)

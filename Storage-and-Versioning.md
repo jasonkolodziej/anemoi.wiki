@@ -10,9 +10,11 @@ Scope v2.1 §9.
 page's "Warm" tier and `checkpoints/` hierarchy entry: durable upload/download
 against an S3-compatible endpoint — Cloudflare R2 or AWS S3 — behind a small
 duck-typed client surface, the same pattern `ModelRegistry` uses for its
-MLflow client (see [Model Registry](Model-Registry)). The rest of this page's
-hierarchy (DVC, ZFS NAS, PostgreSQL-backed MLflow server) remains the target
-architecture, not yet built.
+MLflow client (see [Model Registry](Model-Registry)). The PostgreSQL-backed
+MLflow server (below) is now real too (`docker/mlflow/`), with an optional
+real client wired into `cli.cmd_train`/`cmd_train_schedule` — see
+[Model Registry](Model-Registry)'s "Real MLflow server and client" section.
+DVC and the ZFS NAS hot tier remain the target architecture, not yet built.
 
 ```python
 from anemoi.tracking.checkpoint_store import CheckpointStore, S3Config
