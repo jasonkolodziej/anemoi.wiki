@@ -43,7 +43,10 @@ src/anemoi/
 │   ├── real_run_transformer.py  same for Transformer -- real 41x41 crop trimmed to the model's fixed 40x40 grid
 │   ├── real_run_gnn.py   same for GNN -- cached grid treated as a lattice mesh, block-diagonal batched
 │   ├── real_run_pinn.py  real Stage A/B curriculum for PINN -- corrects an internally-trained candidate LSTM's track
-│   └── real_orchestrator.py  wires all five real runners into orchestrator.run_schedule's injected runner callable
+│   ├── real_latents.py   extracts real Anemoi-Spread/fusion conditioning latents + predictions + context from the five trained Group 1 models (#22, §5.7)
+│   ├── real_run_diffusion.py  real DDPM training for Anemoi-Spread against real joint latents (#22)
+│   ├── real_run_fusion.py     real masked-absolute-space training for the fusion consensus layer against real joint latents (#22)
+│   └── real_orchestrator.py  wires all seven real tasks (five Group 1 + latents + diffusion + fusion) into orchestrator.run_schedule's injected runner callable
 ├── tracking/
 │   ├── tags.py               run tags incl. input_flavor, nwp_cycle_lag
 │   ├── registry.py           MLflow-optional registry; model-set pinning
@@ -89,7 +92,11 @@ Also at the repo root: `configs/` (three YAML files, see [Configuration Referenc
 | `TransformerStageSamples`, `build_transformer_samples()`, `run_transformer_curriculum()` | `training.real_run_transformer` | Transformer analog -- same channel stack, trimmed to the model's fixed grid size |
 | `MeshTopology`, `build_mesh_topology()`, `batch_graph()`, `run_gnn_curriculum()` | `training.real_run_gnn` | GNN analog -- cached grid treated as a lattice mesh, block-diagonal batched across samples |
 | `PinnStageSamples`, `build_pinn_samples()`, `run_pinn_curriculum()` | `training.real_run_pinn` | PINN analog -- corrects a candidate track from an internally-trained LSTM using a real environment vector + `physics_residuals` |
-| `RealOrchestratorRunner` | `training.real_orchestrator` | `Task -> RunOutcome` for `orchestrator.run_schedule`, dispatching to the five real per-model runners above; registers + evaluates promotion per model |
+| `RunArtifacts` | `training.real_run` | Trained model + exact standardisation stats, returned by every Group 1 `run_*_curriculum()` for real latent extraction to consume (#22) |
+| `JointLatentSamples`, `JointLatentBundle`, `extract_joint_latents()`, `CONTEXT_FEATURE_NAMES` | `training.real_latents` | Real per-window latents/predictions/context from the five trained Group 1 models, train/val split |
+| `train_diffusion_stage()`, `run_diffusion_curriculum()` | `training.real_run_diffusion` | Real DDPM epsilon-prediction training for Anemoi-Spread against a `JointLatentBundle` |
+| `train_fusion_stage()`, `run_fusion_curriculum()` | `training.real_run_fusion` | Real masked absolute-space consensus training against a `JointLatentBundle` |
+| `RealOrchestratorRunner` | `training.real_orchestrator` | `Task -> RunOutcome` for `orchestrator.run_schedule`, dispatching to all seven real tasks (five Group 1 + latents + diffusion + fusion); registers + evaluates promotion, with `latent_signature` for the two derived models |
 | `NoiseSensitivityReport`, `run_noise_sensitivity()` | `training.noise_sensitivity` | #12 WorkingTrackNoise sensitivity |
 | `ModelSpec` | `models.base` | Architecture-independent I/O contract |
 | `WindGod`, `GODS`, `god()` | `branding` | Sub-brand registry; architecture <-> god name and colour |
