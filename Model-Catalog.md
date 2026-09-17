@@ -150,6 +150,8 @@ Two deliberate choices:
 
 Latent generation was implicit in v2; it takes real time and GPU and is scheduled explicitly. See [Training Architecture](Training-Architecture).
 
+> **These are design-time/production-scale estimates, not yet reconciled with real measured numbers (2026-09-17).** The only training VM provisioned so far (`anemoi-train-1`) has a single NVIDIA L4 with ~23 GB VRAM — physically less than this table's 40–48 GB entries (Transformer, Diffusion), so those figures assume hardware not yet provisioned. Real wall-clock from actual `--streaming` runs on that VM, at the `--n-augment 3` scale currently cached (a small verification-scale dataset, not the full multi-year ERA5 history this table's hour-scale estimates likely assume): LSTM ~12 min, CNN ~94 min, Transformer ~158 min, PINN ~67 min — roughly one to two orders of magnitude under this table's per-model range. Treat this table as the target for a full production-scale deployment, not a description of what's running today; see [Training Architecture](Training-Architecture)'s "Real streaming relaunch" notes for the measured numbers.
+
 ---
 
 Related: [Training Architecture](Training-Architecture) · [Model Registry](Model-Registry) · [Train/Serve Consistency](Train-Serve-Consistency) · [References](References)
