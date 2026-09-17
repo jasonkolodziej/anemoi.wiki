@@ -171,14 +171,21 @@ outgoing request once `CF_ACCESS_CLIENT_ID`/`CF_ACCESS_CLIENT_SECRET` are
 set -- a no-op otherwise, so it's harmless against a server not behind
 Access.
 
-**A real gap this surfaced, not yet fixed:** `_mirror`'s calls above don't
-actually match the real `MlflowClient` API -- e.g. `create_model_version
-(name, version.version)` passes a local integer version number where the
-real client's second positional arg is `source`, an artifact URI string.
-This was dormant (never actually exercised) until a real client could be
-constructed at all; the broad exception handling means it still won't
-crash a training run, but nothing meaningful currently lands in MLflow's
-model registry via these specific calls. See `docker/mlflow/README.md`.
+**The gap above is now fixed.** The `_mirror` calls were rewritten against
+the real `MlflowClient` API's actual signatures (confirmed via
+`inspect.signature` on the installed client, not assumed):
+`create_registered_model` is now called first (get-or-create, since
+`create_model_version` requires the registered model to already exist),
+`create_model_version`'s second argument is now a real `source` artifact
+URI (`register()`'s new `checkpoint_uri` parameter) rather than the local
+integer version number, and `transition_model_version_stage` now sends
+MLflow's real TitleCase stage strings (`"Staging"`) instead of this
+project's own lowercase `Stage` enum values (`"staging"`). `register()`
+also takes an optional `mlflow_run_id` (from `tracking.experiment_tracking
+.log_curriculum_stages()`) to link a registered version back to the real
+run that produced it. See [Experiment Tracking](Experiment-Tracking) for
+the run-creation/tagging side of this, and `docker/mlflow/README.md` for
+where this was originally caught.
 
 ---
 
