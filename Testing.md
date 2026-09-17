@@ -85,11 +85,16 @@ markers = [
     "slow: long-running training-shaped tests",
     "api: requires the optional api extra, fastapi (skipped automatically if absent)",
     "gridded: requires the optional gridded extra, xarray/zarr/eccodes (skipped automatically if absent)",
-    "network: makes a real network call to a public data source (skipped by default; set ANEMOI_RUN_NETWORK_TESTS=1 to run)",
+    "storage: requires the optional storage extra, boto3 (skipped automatically if absent)",
+    "tracking: requires the optional tracking extra, mlflow (skipped automatically if absent)",
+    "network: makes a real network call to a public data source (skipped by default; run with -m network)",
+    "mlflow_live: makes a real network call to a configured MLflow tracking server (skipped automatically unless MLFLOW_TRACKING_URI is set)",
 ]
 ```
 
-`conftest.py`'s `pytest_collection_modifyitems` auto-skips `torch`- and `network`-marked tests (the latter unless `ANEMOI_RUN_NETWORK_TESTS=1` is set); `api`- and `gridded`-marked test files self-skip via `pytest.importorskip(...)` at module level instead.
+`conftest.py`'s `pytest_collection_modifyitems` auto-skips `torch`-marked tests when the extra isn't installed, `network`-marked tests unless `ANEMOI_RUN_NETWORK_TESTS=1` is set, and `mlflow_live`-marked tests unless `MLFLOW_TRACKING_URI` is actually set (its presence *is* the opt-in -- a private MLflow server, unlike a public data source, only exists when someone's configured one, so there's no separate flag). `api`-, `gridded`- and `storage`-marked test files self-skip via `pytest.importorskip(...)` at module level instead.
+
+`tests/test_mlflow_client.py`'s `mlflow_live` test is the one real end-to-end check in the suite: source a real `.env` (`MLFLOW_TRACKING_URI`, and `CF_ACCESS_CLIENT_ID`/`CF_ACCESS_CLIENT_SECRET` if the server is behind Cloudflare Access) and `pytest -m mlflow_live` exercises the whole real path -- client construction, Access header injection (`tracking.cloudflare_access`), tunnel, MLflow REST API round trip -- not just unit-level plumbing. See [Model Registry](Model-Registry)'s "Real MLflow server and client" section.
 
 ---
 
