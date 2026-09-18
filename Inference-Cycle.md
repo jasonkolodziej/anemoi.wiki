@@ -161,6 +161,12 @@ Guardrails run before any model:
 - every source the plan resolved must be operational-role
 - if the plan expects an extrapolated fix, the supplied fix must actually be `ESTIMATED`
 
+### A real `deterministic_fn`, not just the synthetic demo one (#78)
+
+`run_cycle`'s own `deterministic_fn(plan, initial_fix)` signature has no room for a real `Track` (only the current `Fix`), so `training.real_inference_cycle.build_real_deterministic_fn(track, registry, checkpoint_store, cache_dir)` closes over the storm's real known history and returns a real closure matching that signature. For each of LSTM/CNN/Transformer/GNN it loads the registered staging/production checkpoint (`training.real_inference.load_trained_model`, reconstructing the exact architecture from a real `arch_params` registry tag — checkpoints only ever save `state_dict()`, never the architecture that produced it), builds its real live feature (`training.real_inference_live.build_live_<model>_x` — every existing training-time builder is built on `iter_stage_windows`, which discards exactly the kind of window live inference always is: one with no future fix to compute a target from), runs a real forward pass, and un-standardizes back to real units using the version's own `x_mean`/`x_std`/`y_mean`/`y_std` tags (also only ever recorded starting with #78 — real inference is mathematically wrong without the exact stats a specific checkpoint's weights were trained against).
+
+The four models combine via the real, existing non-learned inverse-error consensus (`fusion_weights` above), not the learned `ConsensusFusion` model — that one has a fixed `n_models=5` and needs all five Group 1 predictions to run at all, same as the diffusion ensemble (`real_latents.extract_joint_latents`). PINN's own live feature builder needs its candidate-generator LSTM's forecast converted to absolute coordinates first (its own separate real piece) and, along with the learned fusion/diffusion paths it unblocks, is scoped as a follow-up rather than attempted alongside this. `demo_state.py`'s synthetic ingestion (real HURDAT2/GDAS/GOES fetching for a *current* storm) is a separate, sibling gap — this closes "can the system run a real trained model," not "does it have real live data to run one against."
+
 ### Dissemination payload
 
 ```json
