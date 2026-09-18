@@ -101,6 +101,17 @@ Scope v2.1 §4.4. Implemented in `data/splits.py`.
 | Test | 2023–2025 | Unbiased evaluation vs NHC consensus. **Metered** |
 | Operational | 2026+ | Live inference, never training |
 
+These are `data.splits.DEFAULT_BOUNDARIES` — **Stage A (ERA5 pretrain) only.** Stage B (GDAS fine-tune) uses its own, separate `STAGE_B_BOUNDARIES`, scoped to GDAS's real archive window rather than reused from Stage A's decades-deep one:
+
+| Split | Seasons | Why |
+|---|---|---|
+| Training | 2021–2022 | The only seasons with both real GDAS coverage and final best-track labels in the current HURDAT2 archive (21/16 storms respectively) |
+| Validation | 2023 | Same real-data constraint |
+| Test | 2024–2025 | Intentionally seasons the archive doesn't have data for yet — fills in as `--sync-archive` accumulates newer seasons |
+| Operational | 2026+ | Same as Stage A's — that range's meaning (live, not-yet-reanalysed storms) isn't stage-specific |
+
+Reusing `DEFAULT_BOUNDARIES` for Stage B was a real bug: its `train` range (1980–2019) has zero overlap with real GDAS data at all, so `--split train` always returned 0 real samples — masked by requests that 404'd anyway until `gdas-cache`'s season-range fix (#22) made the 0 explicit. Every real Stage B model-registry tag (`storm_split: train-2021-2022_val-2023-2023`) reflects this table, not the one above it — that's expected, not a discrepancy.
+
 Two properties are enforced mechanically because both were ambiguous in v2:
 
 1. **Storm-wise disjointness.** No storm contributes fixes to more than one split. Splitting on individual synoptic times would let a model see a storm's 24 h fix in training and its 36 h fix in test — leakage of nearly the entire signal. A storm straddling a year boundary is assigned by the season of its *first* fix so it lands wholly in one split.
