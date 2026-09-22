@@ -140,4 +140,23 @@ Until the first two are real, "little human intervention" is honestly true only 
 
 ---
 
+## 8. Considered and declined: Cloudflare Workers AI / ONNX for real inference
+
+Investigated 2026-09-22 in response to a real question about whether the deployed Container-based inference path (the one this whole doc's own §1/§2 work productionised) could move to Cloudflare Workers, motivated by a real, recurring pain point this session: the Container is a long-lived singleton that does not restart on redeploy, so verifying a deploy took effect means waiting out a real 45–90s+ cold start every time. Workers don't have that problem.
+
+**Decision: not worth it, at least not now.** Two real findings closed this quickly:
+
+1. **Cloudflare's actual "Workers AI" product (the `env.AI` binding) doesn't support custom models without going through Cloudflare's own "Custom Requirements" enterprise process** — it's a curated catalog (Llama, Whisper, embeddings) running on Cloudflare's own GPU fleet, not a self-serve custom-ONNX runtime. The real, self-serve alternative is bundling `onnxruntime-web`'s WASM execution provider directly inside a plain Worker — meaningfully different from what "Workers AI" usually implies, CPU-only, and subject to real Worker bundle-size/CPU-time limits.
+2. **Even under that alternative, only the raw neural-net forward pass would ever move.** Real feature engineering, standardisation, scheduling, registry/promotion, and storm ingestion (`inference.cycle`, `data.availability`, `tracking.registry`, `data.live_atcf`, all real, substantial, already-tested Python) would stay exactly where they are — this was never going to replace the Container, only add a second, parallel path for part of the pipeline, for a narrower benefit (faster cold start, edge distribution) than it first sounded like.
+
+Reading the real seven architectures in `anemoi.models` for ONNX/WASM-specific risk (not just "does PyTorch's ONNX exporter accept it," but "does `onnxruntime-web`'s more restrictive WASM backend actually run it") also surfaced three real, specific blockers that would need solving before a full port was even possible, independent of the cost/benefit call above:
+
+- **GNN** uses `index_add_` scatter-add over a dynamically-sized real mesh (node/edge counts vary per cached-field grid) — scatter-reduce plus dynamic shapes are exactly the combination WASM ONNX runtimes support least reliably.
+- **PINN**'s real candidate-generator LSTM is never persisted at all (retrained fresh every training run — `training.real_run_pinn`'s own docstring) — there is no real checkpoint to export for that half of its inference pipeline until that's fixed separately.
+- **Diffusion**'s real product is `TrajectoryDenoiser.sample()`, a 200-step ancestral-sampling loop with per-step RNG and data dependencies between steps. ONNX only captures a single `forward()` call (one denoising step); the loop itself would need a real reimplementation in JS, called sequentially thousands of times per cycle even under load shedding.
+
+LSTM, CNN, and Fusion are all real, low-risk exports (standard ops throughout) if this is ever revisited — Transformer is moderate risk (exportable, needs a real numerical check). If the *actual* motivating problem (Container cold-start latency on redeploy) becomes acute enough to revisit, that's a real, separate, much smaller question worth asking on its own terms, rather than reaching for a full inference-runtime migration to solve it.
+
+---
+
 Related: [References](References) · [Decision Log](Decision-Log) · [Configuration Reference](Configuration-Reference) · [Getting Started](Getting-Started) · [Retraining Triggers](Retraining-Triggers)
