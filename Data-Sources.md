@@ -64,6 +64,24 @@ Being in the registry above means a source is *declared* -- role, latency, forma
 
 The five unimplemented opportunistic/optional sources are why `real_run_gnn.py` substitutes a lattice-graph view of cached `GriddedFields` for the GNN's intended irregular buoy/mesh input -- see that module's own docstring.
 
+### Candidate real endpoints, verified 2026-09-22
+
+Checked directly (real S3 listings, live HTTP/FTP fetches, real endpoint responses -- not just documentation) before any of this becomes code, same convention as `gdas_gfs`'s AWS bucket verification above.
+
+| Source | Provider / product | Format | Real URI | Credentials |
+|---|---|---|---|---|
+| `goes` | NOAA GOES-18/19 ABI (NODD) | NetCDF, per-channel | `s3://noaa-goes18/` / `s3://noaa-goes19/`, e.g. `ABI-L2-CMIPF/{yyyy}/{doy}/{hh}/OR_ABI-L2-CMIPF-M6C{ch}_G19_s..._e..._c....nc` | None -- anonymous (`aws s3 --no-sign-request`) |
+| `ndbc` | NOAA NDBC buoy / C-MAN | Fixed-width text | [`https://www.ndbc.noaa.gov/data/realtime2/{station}.txt`](https://www.ndbc.noaa.gov/data/realtime2/) (rolling 45 days) | None |
+| `dropsonde` | NOAA / AFRC (HRD) | BUFR / NetCDF, tarred per mission | [`ftp://ftp.aoml.noaa.gov/hrd/pub/data/dropsonde/HURR{yy}/operproc/{date}{letter}{mission}_BUFR.tar.gz`](ftp://ftp.aoml.noaa.gov/hrd/pub/data/dropsonde) | None -- anonymous FTP |
+| `microwave` | RSS (primary) | HDF5 | `ftp.remss.com` | **Requires a free account** -- register at [`register.remss.com`](https://register.remss.com/). The one real exception in this table. CIMSS's MIMIC-TC (`tropic.ssec.wisc.edu`) looked like a possible no-login alternative but was only confirmed as a web viewer, not a raw data API, in the time spent -- needs more digging before relying on it. |
+| `sst_ohc` | NOAA NCEI OISST v2.1 (SST) + NOAA OSPO OHC | NetCDF | SST: [`.../sea-surface-temperature-optimum-interpolation/v2.1/access/avhrr/{yyyymm}/oisst-avhrr-v02r01.{yyyymmdd}_preliminary.nc`](https://www.ncei.noaa.gov/data/sea-surface-temperature-optimum-interpolation/v2.1/access/avhrr/) (~1 day lag). OHC: ERDDAP griddap [`erddap.aoml.noaa.gov/hdb/erddap/griddap/UOHC_2026`](https://erddap.aoml.noaa.gov/hdb/erddap/griddap/UOHC_2026.html) | None |
+| `ensemble_perturbations` | NOAA GEFS (primary) + ECMWF ENS open data (secondary) | GRIB2 | GEFS: `s3://noaa-gefs-pds/gefs.{yyyymmdd}/{hh}/atmos/pgrb2ap5/gep{01-30}.t{hh}z.pgrb2a.0p50.f{lead}` (+ `.idx` sidecar, archive since 2017-01-01). ECMWF: `s3://ecmwf-forecasts/` or [`data.ecmwf.int/forecasts/{yyyymmdd}/{hh}z/ifs/0p25/enfo/...-enfo-ef.grib2`](https://data.ecmwf.int/forecasts/) (archive **only since April 2024**, coarser 0.25°, 50+1 members) | None -- both anonymous |
+
+Two implementation notes worth carrying forward into #146/#147:
+
+- **GOES imagery has no byte-range `.idx` trick** the way `gdas_gfs`'s GRIB2 fetch does -- NetCDF isn't sliceable the same way, so real GOES ingestion likely needs full-object download or partial HTTP-range reads via `fsspec`/`h5netcdf` against the S3 objects directly, not the existing byte-range pattern.
+- **RTG_SST is stale as a target** -- NCEP retired RTG_SST_HR in February 2020 (corrected below, this page previously implied it as the real SST replacement). OISST v2.1 is the current, actively-updated real product.
+
 ---
 
 ## Real GriddedFields: `data.real_gridded`
@@ -73,7 +91,7 @@ The five unimplemented opportunistic/optional sources are why `real_run_gnn.py` 
 - **`open_era5(valid_time)`** reads Google's ARCO-ERA5 Zarr store directly — anonymous, no CDS account, no rate limit, no GRIB parsing. This is unambiguously the most performant path for ERA5 now that it exists; the CDS/GRIB row is the origin of the data, not a recommendation to fetch through it.
 - **`fetch_gdas_grib2_fields(valid_time)`** byte-range fetches only the ~7 pressure-level GRIB2 messages this system needs from NOAA's AWS Open Data mirror, using the `.idx` sidecar to avoid downloading the full ~450 MB file. **Verified before building:** checked whether a public pre-converted Zarr exists for GDAS/GFS pressure levels first — it doesn't (dynamical.org's GFS Icechunk/Zarr stores are surface/near-surface only, no 200/500/700/850 mb fields) — so GRIB2 against the archival mirror is the most performant option actually available for this source, not a default reached for out of habit.
 
-Both map into a storm-relative `GriddedFields` via `era5_to_gridded_fields()` / `gdas_to_gridded_fields()`. Neither source carries OHC (needs an ocean reanalysis, e.g. GODAS/ORAS5); GDAS's atmospheric GRIB2 file additionally has no SST (a separate NOAA product, e.g. RTG_SST) — both are named placeholder constants (`OHC_PLACEHOLDER_KJ_CM2`, `GDAS_SST_PLACEHOLDER_C`), not silent approximations. See [Roadmap](Roadmap) §1's Gridded fields row for what "not yet wired as the default source" means in practice.
+Both map into a storm-relative `GriddedFields` via `era5_to_gridded_fields()` / `gdas_to_gridded_fields()`. Neither source carries OHC (needs an ocean reanalysis, e.g. GODAS/ORAS5, or NOAA OSPO's real ERDDAP OHC product above); GDAS's atmospheric GRIB2 file additionally has no SST (a separate NOAA product -- NCEI OISST v2.1 above, **not** RTG_SST, which NCEP retired in February 2020 and an earlier version of this line named) — both are named placeholder constants (`OHC_PLACEHOLDER_KJ_CM2`, `GDAS_SST_PLACEHOLDER_C`), not silent approximations. See [Roadmap](Roadmap) §1's Gridded fields row for what "not yet wired as the default source" means in practice.
 
 Optional extra: `uv sync --extra gridded` (xarray, zarr, gcsfs, eccodes, requests). ERA5 needs no system package. GDAS's `eccodes` PyPI package is pure-Python *bindings* only — it does **not** bundle the compiled `libeccodes` library (an earlier version of this line claimed it did; verified wrong on both macOS and the Ubuntu 22.04 training VM, see [Training Architecture](Training-Architecture) / `docs/train_infrastructure.md`) — install it separately: `sudo apt-get install libeccodes0` on Debian/Ubuntu, `brew install eccodes` on macOS. The network-touching functions are covered by `tests/test_real_gridded.py`'s `network`-marked tests, skipped by default — set `ANEMOI_RUN_NETWORK_TESTS=1` to run them against the real endpoints.
 
