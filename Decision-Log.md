@@ -165,6 +165,14 @@ Applied live 2026-09-22: lstm v1 (274.3), cnn v5 (248.3), gnn v4 (284.7), and pi
 
 **Enforced by** `test_registry_route_refreshes_a_stale_registry`.
 
+### 20. The same class of gap, one layer up: the console never refreshed either — *moderate*
+
+**Defect.** `console/src/routes/+page.svelte` (storms + today's schedule) and the storm detail page both fetched their real data exactly once, in `onMount`, with no refresh at all — found responding to a real question ("does this properly update?") about the homepage's cycle-schedule section. `getSchedule`'s own `plan_day` is a pure function of the date (confirmed against its real implementation, no wall-clock dependency once a date is picked), so the actual bug wasn't the schedule *content* going stale — it was `today` itself only ever being computed once at mount. A tab left open past 00:00 UTC would keep showing the previous day's plan under a "Today's cycle schedule" header. The storm detail page had the same one-shot pattern for `storm`/`cycle`/`skew` — the page someone watching a live storm would leave open the longest.
+
+**Fix.** Both pages now poll every 60s, re-deriving `today` fresh each time rather than caching it. The storm detail page's poll skips itself entirely while a cycle run (`running`) is in flight, so a poll can never land mid-run and clobber the result `handleRunCycle` just produced; it also never touches `cycleInput`/`members`/`coastlineLat`/`coastlineLon`, so an in-progress form edit is never overwritten by a background refresh.
+
+**Enforced by** `e2e/periodic-refresh.spec.ts`, using Playwright's virtual clock (`page.clock`) to prove a real second fetch fires without the test waiting 60 real seconds.
+
 ---
 
 ## Implementation → rebrand
