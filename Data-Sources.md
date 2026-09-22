@@ -49,6 +49,23 @@ Given the undocumented retention, the project does not depend on NOAA's live buc
 
 ---
 
+## Implementation status
+
+Being in the registry above means a source is *declared* -- role, latency, format all real -- not that it's *fetched* for real. As of 2026-09-22:
+
+| Source | Real fetch implemented? |
+|---|---|
+| `besttrack_working` | Yes -- `data.live_atcf` / `data.atcf` |
+| `besttrack_final` | Yes -- `data.hurdat2` |
+| `gdas_gfs` | Yes -- `data.real_gridded` / `data.gdas_cache` |
+| `era5` | Yes -- `data.real_gridded` / `data.era5_cache` |
+| `goes` | **No** -- `data.satellite` is synthetic-only; tracked as [GitHub #146](https://github.com/jasonkolodziej/anemoi/issues/146) |
+| `ndbc`, `sst_ohc`, `ensemble_perturbations`, `dropsonde`, `microwave` | **No** -- only referenced in `data.availability` for scheduling simulation, never actually fetched; tracked as [GitHub #147](https://github.com/jasonkolodziej/anemoi/issues/147) |
+
+The five unimplemented opportunistic/optional sources are why `real_run_gnn.py` substitutes a lattice-graph view of cached `GriddedFields` for the GNN's intended irregular buoy/mesh input -- see that module's own docstring.
+
+---
+
 ## Real GriddedFields: `data.real_gridded`
 
 `gdas_gfs` and `era5` above list two providers each because live-cycle access and bulk archival access are different problems with different best answers, and `data.real_gridded` only solves the second one:

@@ -199,6 +199,28 @@ Applied live 2026-09-22: lstm v1 (274.3), cnn v5 (248.3), gnn v4 (284.7), and pi
 
 Both real sources carry a storm's public name — HURDAT2's header line (`AL092020, LAURA, ...`) and NHC's `CurrentStorms.json` (`{"id": "AL062026", "name": "Fay"}`) — but `Track` had no field for it, so every route downstream only ever exposed `storm_id`. Added `Track.name: str | None`, threaded through `data.hurdat2`'s header parsing (HURDAT2's own `UNNAMED` sentinel becomes `None`, not the literal string) and `data.live_atcf.fetch_current_storms` (TC-Vitals bulletins carry no name, so it's captured from `CurrentStorms.json` and passed in separately), into `StormSummary.name` and the console's storm card / detail header. `None` for an unnamed archive storm or a fully synthetic demo storm — never a fabricated name.
 
+### 25. `torch.load` without `weights_only` — *security*
+
+`training.real_inference._download_state_dict`'s `torch.load` defaulted to `weights_only=False`, which deserializes via pickle and can execute arbitrary code from a malicious checkpoint. Flagged by a security scanner. Every real save site in this codebase (`real_run.py`/`real_run_cnn.py`/`real_run_transformer.py`/`real_run_gnn.py`/`real_run_pinn.py`/`real_run_diffusion.py`/`real_run_fusion.py`) only ever writes `torch.save(model.state_dict(), ...)` — a plain tensor dict — so `weights_only=True` is a pure hardening with no functional change. Verified against all 14 `test_real_inference.py` tests (a real `load_trained_model` round-trip for all 7 architectures) unchanged.
+
+### 26. numpy's declared floor was stale, not the resolved version — *security, false positive*
+
+A scanner flagged numpy for 3 vulnerabilities, recommending 2.5.3. Investigated rather than assumed: GitHub's numpy security advisories are empty, Snyk's vulnerability DB shows zero issues across 2.4.2-2.5.3, and `uv.lock` already resolved to numpy's newest installable release per Python version (2.4.6 for <3.12, 2.5.3 for >=3.12 -- 2.5.3 itself requires Python>=3.12, which this project's `>=3.11` floor can't universally satisfy). The real gap: `pyproject.toml` declared `numpy>=1.26`, a 2023-era floor a manifest-only scanner would read instead of the resolved lock. Raised to `numpy>=2.4.6` -- the real minimum across the whole supported Python range. The resolved lock was never vulnerable; only the declared constraint was stale.
+
+### 27. `registry-reconcile`'s loadability fix, applied live, re-desynced fusion a third time in one day — *major, structural gap identified*
+
+Applying #23's fix live (`lstm`→v8, `cnn`→v7, `gnn`→v5, all now loadable, closing GitHub #100) desynced `fusion` v5's `latent_signature` yet again -- the same class of event as #17/#23, now confirmed a third time in a single day. Root cause is structural, not a bug in any one fix: `training.real_latents` requires all 5 Group 1 models trained in the *same* session before fusion/diffusion can build at all, but each model's champion is independently metric-driven with no guarantee a fresh joint retrain's versions become every model's new champion -- so even the retrain queued specifically to fix a desync (#22's remediation) didn't fully fix it, and the very next correction (#23) desynced it again. Tracked as GitHub #149 rather than fixed ad hoc again -- needs a real design decision (pin fusion's dependency set independent of current champions vs. auto-triggering a retrain on any Group 1 champion change vs. accepting degradation as the norm), not another one-off re-stage.
+
+### 28. Storm-detail Verification card silently rendered zeros -- the underlying feature was never built — *moderate*
+
+**Defect.** `RealState.skew_report()`/`drift_report()` (`api/real_state.py`) are honest hardcoded stubs in production -- always `n=0`/all-zero, `skew_report` at least carrying a real `reasons` string ("not yet available for real-ingested storms, needs a real paired ERA5T dataset, not yet built"). The request succeeds (real 200), so the storm-detail page's "Verification" card always rendered -- just four meaningless zeros under a "nominal" badge, since (unlike `/monitoring`, which already rendered `reasons`) this copy of the panel never surfaced that explanation. Reported live as "nothing populates."
+
+**Fix.** Storm-detail's Verification card now renders `skew.reasons`, matching `/monitoring`'s existing pattern.
+
+**Enforced by** a new `landfall-and-verification.spec.ts` test faking the real stub response via `page.route` (the demo backend's synthetic skew never reliably has a non-empty `reasons` array to rely on for a deterministic test).
+
+**Note.** This only fixes the console's honesty about the gap -- the real skew/drift audit itself is unbuilt, tracked as GitHub #148. Also surfaced two other real, previously-untracked gaps during the same review: GOES satellite ingestion is synthetic-only (GitHub #146) and five more registered data sources (`ndbc`/`dropsonde`/`microwave`/`sst_ohc`/`ensemble_perturbations`) have no real fetch implementation at all, only availability-simulation stand-ins (GitHub #147).
+
 ---
 
 ## Implementation → rebrand
