@@ -173,6 +173,12 @@ Applied live 2026-09-22: lstm v1 (274.3), cnn v5 (248.3), gnn v4 (284.7), and pi
 
 **Enforced by** `e2e/periodic-refresh.spec.ts`, using Playwright's virtual clock (`page.clock`) to prove a real second fetch fires without the test waiting 60 real seconds.
 
+### 21. The footer's own version was hardcoded and never moved — *minor*
+
+**Defect.** The sidebar/mobile-drawer footer said "Scope v2.1 · Reference implementation" as a plain string literal — found asking why it didn't change when the package moved to v2.2.0. It couldn't have: nothing in the UI ever read `/v1/health`'s real `anemoi_version` field at all (defined in `api/types.ts`, never consumed anywhere). Two genuinely separate facts were being conflated: "Scope v2.1" names the external spec this implementation targets, which this session's own amendment didn't change (recorded as Decision-Log deviations *within* v2.1, not a new scope version — see #15-20) — that part of the string is correctly still v2.1, not stale. The package version is the part that was actually wrong to hardcode.
+
+**Fix.** `+layout.svelte` fetches `/v1/health` once and appends the real `anemoi_version` ("Scope v2.1 · Reference implementation · v2.2.0"), passed down to `MobileNav`'s own copy of the same footer rather than fetched twice. Self-correcting for every future version bump — nothing to remember to update by hand next time.
+
 ---
 
 ## Implementation → rebrand
