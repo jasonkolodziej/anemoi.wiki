@@ -2,7 +2,7 @@
 
 The canonical reference for what things are called and why. If you are adding a model, an experiment, a service, or a colour, this page is the authority — not whatever the nearest existing file happens to do.
 
-Source: **Anemoi Branding Brief v1.2**. Enforced in code by `src/anemoi/branding.py` and `tests/test_branding.py`.
+Source: **Anemoi Branding Brief v3.0**. Enforced in code by `src/anemoi/branding.py` and `tests/test_branding.py`.
 
 ---
 
@@ -125,7 +125,7 @@ The console (`console/`) is dark-only — no light mode to branch on. Tokens liv
 | `--color-text-faint` | `#64748b` | Tertiary / meta text |
 | `--color-action` | `#60a5fa` | The one interactive hue outside the god palette — links, focus rings, primary buttons |
 
-**Status tokens** — `--color-status-online/training/degraded/offline` alias onto existing tokens rather than introducing new hues (`online` → `--color-action`, `training` → Lips, `degraded` → Euronotus, `offline` → `--color-text-faint`). These exist specifically so a "how healthy is this model/cycle right now" signal (e.g. the storm page's "N/M models contributing" badge, keyed off the real `contributors`/`missing_model_reasons` cycle data) never has to reach for a god colour to say it — a status is not a data colour and must stay visually distinct from the six-god set per the colour rule above.
+**Status tokens** — `--color-status-online/training/degraded/offline` alias onto existing tokens rather than introducing new hues (`online` → Clear, `training` → Euronotus, `degraded` → Lips, `offline` → not yet decided). These exist specifically so a "how healthy is this model/cycle right now" signal (e.g. the storm page's "N/M models contributing" badge, keyed off the real `contributors`/`missing_model_reasons` cycle data) never has to reach for a god colour to say it — a status is not a data colour and must stay visually distinct from the six-god set per the colour rule above.
 
 **Panel headers** (`CardTitle`/`CardHeader`) — uppercase, `--color-text-muted`, `0.08em` tracking, `13px`, medium weight, with a `--color-border` bottom hairline separating the header from body. Applies to every `Card` in the console (Model Pantheon, Cycle status, Flags & notes, registry/monitoring cards, etc.) — one shared component, so this is enforced structurally rather than by convention.
 
