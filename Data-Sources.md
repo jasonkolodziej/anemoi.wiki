@@ -60,10 +60,13 @@ Being in the registry above means a source is *declared* -- role, latency, forma
 | `gdas_gfs` | Yes -- `data.real_gridded` / `data.gdas_cache` |
 | `era5` | Yes -- `data.real_gridded` / `data.era5_cache` |
 | `goes` | **No** -- `data.satellite` is synthetic-only; tracked as [GitHub #146](https://github.com/jasonkolodziej/anemoi/issues/146) |
-| `microwave` | Yes (2026-09-22) -- `data.real_microwave` (RSS SSMIS, F16/F17/F18). Fetch + decode only, no storm-relative crop contract yet (nothing consumes that shape today) |
-| `ndbc`, `sst_ohc`, `ensemble_perturbations`, `dropsonde` | **No** -- only referenced in `data.availability` for scheduling simulation, never actually fetched; tracked as [GitHub #147](https://github.com/jasonkolodziej/anemoi/issues/147) |
+| `microwave` | Yes (2026-09-22) -- `data.real_microwave` (RSS SSMIS, F16/F17/F18) |
+| `ndbc` | Yes (2026-09-22) -- `data.real_ndbc` (NDBC realtime2) |
+| `sst_ohc` | Partial (2026-09-22) -- SST half real via `data.real_sst` (NCEI OISST v2.1); OHC half deliberately not implemented, see below |
+| `ensemble_perturbations` | Yes (2026-09-22) -- `data.real_ensemble` (NOAA GEFS only; ECMWF ENS not needed) |
+| `dropsonde` | Yes (2026-09-22) -- `data.real_dropsonde` (NOAA/AFRC, real BUFR decode via eccodes) |
 
-The unimplemented opportunistic/optional sources are why `real_run_gnn.py` substitutes a lattice-graph view of cached `GriddedFields` for the GNN's intended irregular buoy/mesh input -- see that module's own docstring.
+`goes` (GitHub #146) is the only source with no real fetch at all. Every implemented source here is **fetch + decode only** -- none are wired into a model's real input contract yet, since nothing currently consumes these shapes; that's real, separate future work. This is also why `real_run_gnn.py` still substitutes a lattice-graph view of cached `GriddedFields` for the GNN's intended irregular buoy/mesh input rather than reading `data.real_ndbc`/`data.real_dropsonde` directly -- see that module's own docstring.
 
 ### Candidate real endpoints, verified 2026-09-22
 
@@ -72,11 +75,11 @@ Checked directly (real S3 listings, live HTTP/FTP fetches, real endpoint respons
 | Source | Provider / product | Format | Real URI | Credentials |
 |---|---|---|---|---|
 | `goes` | NOAA GOES-18/19 ABI (NODD) | NetCDF, per-channel | `s3://noaa-goes18/` / `s3://noaa-goes19/`, e.g. `ABI-L2-CMIPF/{yyyy}/{doy}/{hh}/OR_ABI-L2-CMIPF-M6C{ch}_G19_s..._e..._c....nc` | None -- anonymous (`aws s3 --no-sign-request`) |
-| `ndbc` | NOAA NDBC buoy / C-MAN | Fixed-width text | [`https://www.ndbc.noaa.gov/data/realtime2/{station}.txt`](https://www.ndbc.noaa.gov/data/realtime2/) (rolling 45 days) | None |
-| `dropsonde` | NOAA / AFRC (HRD) | BUFR / NetCDF, tarred per mission | [`ftp://ftp.aoml.noaa.gov/hrd/pub/data/dropsonde/HURR{yy}/operproc/{date}{letter}{mission}_BUFR.tar.gz`](ftp://ftp.aoml.noaa.gov/hrd/pub/data/dropsonde) | None -- anonymous FTP |
+| `ndbc` | NOAA NDBC buoy / C-MAN -- **implemented**, `data.real_ndbc` | Whitespace-separated text, **not JSON/NetCDF** (corrected 2026-09-22) | [`https://www.ndbc.noaa.gov/data/realtime2/{station}.txt`](https://www.ndbc.noaa.gov/data/realtime2/) (rolling 45 days, not the registry's earlier unverified "rolling 3yr") | None |
+| `dropsonde` | NOAA / AFRC (HRD) -- **implemented**, `data.real_dropsonde` | Real WMO BUFR (tarred per mission), decoded via `eccodes` | [`ftp://ftp.aoml.noaa.gov/hrd/pub/data/dropsonde/HURR{yy}/operproc/{date}{letter}{mission}_BUFR.tar.gz`](ftp://ftp.aoml.noaa.gov/hrd/pub/data/dropsonde) | None -- anonymous FTP |
 | `microwave` | RSS SSMIS (F16/F17/F18) -- **implemented**, see below | gzip'd raw uint8 bytemap, **not HDF5** (corrected 2026-09-22 against the real fetched format) | `ftp.remss.com` / `ftp.ssmi.com` (same server), e.g. `/ssmi/f18/bmaps_v08/y{yyyy}/m{mm}/f18_{yyyymmdd}v8.gz` | **Requires a free account** -- register at [`register.remss.com`](https://register.remss.com/). The one real exception in this table. |
-| `sst_ohc` | NOAA NCEI OISST v2.1 (SST) + NOAA OSPO OHC | NetCDF | SST: [`.../sea-surface-temperature-optimum-interpolation/v2.1/access/avhrr/{yyyymm}/oisst-avhrr-v02r01.{yyyymmdd}_preliminary.nc`](https://www.ncei.noaa.gov/data/sea-surface-temperature-optimum-interpolation/v2.1/access/avhrr/) (~1 day lag). OHC: ERDDAP griddap [`erddap.aoml.noaa.gov/hdb/erddap/griddap/UOHC_2026`](https://erddap.aoml.noaa.gov/hdb/erddap/griddap/UOHC_2026.html) | None |
-| `ensemble_perturbations` | NOAA GEFS (primary) + ECMWF ENS open data (secondary) | GRIB2 | GEFS: `s3://noaa-gefs-pds/gefs.{yyyymmdd}/{hh}/atmos/pgrb2ap5/gep{01-30}.t{hh}z.pgrb2a.0p50.f{lead}` (+ `.idx` sidecar, archive since 2017-01-01). ECMWF: `s3://ecmwf-forecasts/` or [`data.ecmwf.int/forecasts/{yyyymmdd}/{hh}z/ifs/0p25/enfo/...-enfo-ef.grib2`](https://data.ecmwf.int/forecasts/) (archive **only since April 2024**, coarser 0.25°, 50+1 members) | None -- both anonymous |
+| `sst_ohc` | SST: NOAA NCEI OISST v2.1 -- **implemented**, `data.real_sst`. OHC: NOAA OSPO ERDDAP -- investigated, **not implemented** (see below) | NetCDF | SST: [`.../sea-surface-temperature-optimum-interpolation/v2.1/access/avhrr/{yyyymm}/oisst-avhrr-v02r01.{yyyymmdd}_preliminary.nc`](https://www.ncei.noaa.gov/data/sea-surface-temperature-optimum-interpolation/v2.1/access/avhrr/) (~1 day lag, confirmed live). OHC: ERDDAP griddap [`erddap.aoml.noaa.gov/hdb/erddap/griddap/UOHC_2026`](https://erddap.aoml.noaa.gov/hdb/erddap/griddap/UOHC_2026.html) or `TCHP` -- **real data stops 2026-01-26**, confirmed via a real query, ~8 months stale | None |
+| `ensemble_perturbations` | NOAA GEFS -- **implemented**, `data.real_ensemble`. ECMWF ENS open data -- not needed, GEFS alone covers the real conditioning use case | GRIB2 | GEFS: `s3://noaa-gefs-pds/gefs.{yyyymmdd}/{hh}/atmos/pgrb2ap5/gep{01-30}.t{hh}z.pgrb2a.0p50.f{lead}` (+ `.idx` sidecar, real archive **since 2017-01-01**, verified via direct S3 listing -- not the registry's earlier unverified "rolling 1yr"). ECMWF (unimplemented): `s3://ecmwf-forecasts/` or [`data.ecmwf.int/forecasts/{yyyymmdd}/{hh}z/ifs/0p25/enfo/...-enfo-ef.grib2`](https://data.ecmwf.int/forecasts/) (archive only since April 2024, coarser 0.25°) | None -- both anonymous |
 
 Two implementation notes worth carrying forward into #146/#147:
 
@@ -106,6 +109,17 @@ Implemented 2026-09-22 against real RSS SSMIS data (DMSP F16/F17/F18). RSS's ano
 **Verified correct, not just "ran without crashing":** decoded real 2026-09-21 data end to end (physically sane wind/vapor/cloud/rain ranges), then checked real coverage density by latitude band -- 11-17% in the tropics (`-10°` to `30°`) vs ~29% at `-60°` to `-30°`, matching expected single-polar-orbiter swath geometry (narrower equatorial overlap). A zero-coverage box directly over a real active storm (`EP172026`) turned out to be a genuine same-day gap in that satellite's tropical coverage, not a decode bug.
 
 **Deliberately scoped to fetch + decode only** -- no storm-relative crop contract the way `data.satellite` has for GOES, since no model architecture currently consumes this shape. Building one now would be inventing an interface nobody's asked for yet.
+
+### Real ndbc, sst, ensemble, dropsonde
+
+Implemented 2026-09-22, closing out [GitHub #147](https://github.com/jasonkolodziej/anemoi/issues/147). Same "fetch + decode only, nothing consumes this shape yet" scoping as microwave above, for all four.
+
+- **`data.real_ndbc`** -- NDBC's real `realtime2` product, header-driven parsing (reads the actual header row for column names rather than hardcoding positions, since some station types -- confirmed live comparing a moored buoy against a C-MAN coastal station -- omit columns like wave sensors).
+- **`data.real_sst`** -- NCEI OISST v2.1, a plain small (~1.5 MB/day) NetCDF fetch. Needed a real NetCDF reader the `gridded` extra never had (`xarray` alone can't open a `.nc` file without one) -- added `h5netcdf`/`h5py`, both pure-Python-wheel installs, no compiled system library the way `eccodes` needs `libeccodes`.
+- **`data.real_ensemble`** -- NOAA GEFS members (`gep01`-`gep30` perturbed, `gec00` control) on AWS Open Data. Reuses `real_gridded`'s `GDAS_LEVEL_MESSAGES`/`_parse_grib2_index` directly rather than duplicating: confirmed live that GEFS's `.idx` sidecar carries the exact same messages in the identical format GDAS already reads.
+- **`data.real_dropsonde`** -- NOAA/AFRC's real BUFR archive, decoded via `eccodes`' standard WMO BUFR reader (no proprietary format to reverse-engineer, unlike RSS's TC-winds below). Confirmed live: pressure is monotonically decreasing through each profile (surface-first), release timestamps exactly match their filenames. One real implementation bug hit along the way: `eccodes.codes_new_from_message` (used for GEFS/GDAS's GRIB2 bytes) turned out to be GRIB-specific under the hood and can't read BUFR directly from bytes (`"No final 7777 in message!"`) -- BUFR needs `codes_bufr_new_from_file`, which needs a real file descriptor, fixed with the same tempfile pattern GDAS's decode already uses.
+
+**OHC investigated and deliberately not implemented.** NOAA OSPO's ERDDAP `UOHC_2026`/`TCHP` products looked completely real -- HTTP 200, real schema, units (`KJcm-2`) matching the existing `OHC_PLACEHOLDER_KJ_CM2` constant's naming exactly -- but querying their actual data showed it stops at **2026-01-26**, ~8 months stale as of this writing. Serving 8-month-old ocean heat content as "real, current" would be worse than the honest placeholder it replaces, especially for something this seasonally volatile during hurricane season. GODAS/ORAS5 remains the documented real path; its exact access point wasn't found in the time spent this pass.
 
 ---
 

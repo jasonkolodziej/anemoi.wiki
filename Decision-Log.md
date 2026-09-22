@@ -235,6 +235,23 @@ Applying #23's fix live (`lstm`→v8, `cnn`→v7, `gnn`→v5, all now loadable, 
 
 **Enforced by** `tests/test_real_microwave.py` -- 11 unit tests (byte-layout decode, all 5 real flag codes, grid convention, error handling) plus 1 real network test against the live FTP endpoint (opt-in, needs real credentials).
 
+### 30. #147 closed -- the remaining four sources, and OHC declined a second way — *enhancement*
+
+`data.real_ndbc`, `data.real_sst`, `data.real_ensemble`, `data.real_dropsonde` close out the rest of #147, same session as #29. Each verified live before any parsing code was written, same standard as microwave:
+
+- **NDBC**: header-driven parsing (reads the real header row rather than hardcoding column positions) after confirming live that a C-MAN land station's real column set can omit wave-sensor fields a moored buoy has.
+- **SST**: NCEI OISST v2.1, a small (~1.5 MB/day) real NetCDF fetch -- needed a real NetCDF reader the `gridded` extra never had; added `h5netcdf`/`h5py` (pure-Python wheels, no compiled system library, unlike `eccodes`).
+- **GEFS ensemble**: reused `real_gridded`'s `GDAS_LEVEL_MESSAGES`/`_parse_grib2_index` directly rather than duplicating, after confirming live that GEFS's `.idx` sidecar carries the exact same messages in the identical format GDAS already reads.
+- **Dropsonde**: real WMO BUFR via `eccodes`, no proprietary format to reverse-engineer (unlike RSS's TC-winds in #29). Hit and fixed a real bug along the way: `eccodes.codes_new_from_message` (works for GRIB2 bytes, already used for GEFS) turned out to be GRIB-specific under the hood and can't read BUFR directly from bytes -- needs `codes_bufr_new_from_file` with a real file descriptor instead, same tempfile pattern GDAS's own decode already uses.
+
+**OHC declined a second time, more thoroughly.** #4/#26's placeholder note pointed at "an ocean reanalysis, e.g. GODAS/ORAS5" as the real path; this pass additionally checked NOAA OSPO's ERDDAP `UOHC_2026`/`TCHP` products specifically, since they looked like a plausible live alternative (real 200, real schema, units matching the existing placeholder constant's naming exactly). They aren't: querying the actual data showed it stops at 2026-01-26, ~8 months stale as of this writing -- confirmed via a real query, not assumed from documentation looking current. Recorded so a future pass doesn't re-discover this the hard way; GODAS/ORAS5's exact access point still wasn't found in the time spent.
+
+**Also corrects two more stale registry entries** (same pattern as #29's HDF5/RTG_SST fixes): `ndbc`'s format was claimed as JSON/NetCDF (real format is whitespace-separated text) with an unverified "rolling 3yr" retention (real is 45 days in the product actually fetched); `ensemble_perturbations`'s retention was claimed as "rolling 1yr" (real GEFS archive on `noaa-gefs-pds` goes back to 2017-01-01, verified via direct S3 listing).
+
+None of the five sources from #147 are wired into a real model input contract -- fetch/decode only throughout, since nothing currently consumes any of these shapes. That's real, separate future work.
+
+**Enforced by** `test_real_ndbc.py` (7 tests + 1 network), `test_real_sst.py` (3 tests + 1 network), `test_real_ensemble.py` (4 tests + 2 network), `test_real_dropsonde.py` (6 tests + 2 network) -- all network tests run locally against the real live endpoints during this pass, not just left to CI's default skip.
+
 ---
 
 ## Implementation → rebrand
