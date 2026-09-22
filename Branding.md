@@ -95,6 +95,8 @@ Two further colours exist for the eight-point wind rose, which needs southeast a
 
 At icon sizes below ~48 px, drop the four diagonal petals and render the four cardinals only — Lips sits close enough to Zephyrus emerald to flatten when small.
 
+**A third, deliberately separate axis: storm severity.** `console/src/lib/utils.ts`'s `SAFFIR_SIMPSON` is the real, external, standard NHC wind-speed classification (TD/TS/CAT 1–5, the same 34/64/83/96/113/137 kt boundaries NHC itself uses) — not this app's invention, and not a god or status colour. Every hex in it is chosen to avoid colliding with a god or `--color-status-*` hex, so a colour-coded intensity dot on the map or the intensity chart is never mistakable for a specific model's track line or a health status. It answers "how strong is the storm at this point," a real property of a real `wind_kt` value, independent of which model produced the forecast or how healthy the pipeline is.
+
 ---
 
 ## Console theme
