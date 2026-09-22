@@ -97,6 +97,38 @@ At icon sizes below ~48 px, drop the four diagonal petals and render the four ca
 
 ---
 
+## Console theme
+
+The console (`console/`) is dark-only — no light mode to branch on. Tokens live in `console/src/app.css` as a single OKLCH `@theme` block; this section is the authority for what they should be, the same role this page plays for the god colours above.
+
+**Typography** — self-hosted via `@fontsource-variable`, except the mono face:
+
+| Role | Token | Face |
+|---|---|---|
+| Body | `--font-sans` | Geist Variable |
+| Display / headings | `--font-display` (aliased to shadcn-svelte's `--font-heading`) | Inter Variable |
+| Data — coordinates, cycle labels, durations | `--font-mono` / `.font-data` | Geist Mono (Google Fonts `<link>`, not self-hosted — no `@fontsource-variable/geist-mono` package exists) |
+
+**Neutral scale** — "Storm Dark", blue-slate rather than pure black so the (often cool) god colours don't fight the background:
+
+| Token | Value | Role |
+|---|---|---|
+| `--color-bg` | `#0a0e17` | Page background |
+| `--color-surface` | `#111827` | Card / panel fill |
+| `--color-surface-raised` | interpolated | Elevated chip / hover fill |
+| `--color-border` | `#1e293b` | Default hairline |
+| `--color-border-strong` | extrapolated | Emphasized hairline, input borders |
+| `--color-text` | `#e7ecf3` | Body text — kept distinct from Fusion's `#F8FAFC`; see the colour rule above, a data colour never doubles as UI chrome |
+| `--color-text-muted` | `#94a3b8` | Secondary text |
+| `--color-text-faint` | `#64748b` | Tertiary / meta text |
+| `--color-action` | `#60a5fa` | The one interactive hue outside the god palette — links, focus rings, primary buttons |
+
+**Glass ("bubble")** — the default surface treatment for `Card` and app chrome (sidebar, mobile header, nav drawer), ported from [getarcaneapp/arcane](https://github.com/getarcaneapp/arcane)'s `frontend/src/routes/layout.css`: a tinted radial gradient over a translucent background plus a soft layered shadow (`.bubble` and friends, `--glass-*`/`--shadow-glass-*`). No `backdrop-filter` — there's nothing behind a flat page background worth blurring. Left off dense data surfaces (`Table`, `Badge`, `Button`) where the gradient would fight readability rather than help it.
+
+**shadcn-svelte** — `pnpm run shad:add`/`shad:apply` pull components from shadcn-svelte's own registry, which expects its own token names (`background`, `card`, `primary`, `chart-1..5`, `sidebar-*`, etc.), not this file's `--color-*` names. Every one of those is aliased onto the Anemoi token it corresponds to (`--color-primary: var(--color-action)`, `--color-chart-1..5` onto the six gods in listing order, etc.) — a future `shad:add <component>` pull renders in Anemoi's actual theme, not a stock shadcn palette. Don't let a CLI `apply`/`add` reintroduce shadcn's own generic light/dark grays alongside this; reconcile onto the tokens above instead, the same way this section itself got written.
+
+---
+
 ## Adding a seventh model
 
 The rose has two free structural points, but they are structural by rule, not placeholders. If a genuinely new architecture joins:
