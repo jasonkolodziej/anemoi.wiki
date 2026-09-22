@@ -269,6 +269,20 @@ None of the five sources from #147 are wired into a real model input contract --
 
 **Enforced by** `tests/test_real_goes.py` -- 8 unit tests (including a projection-correctness test: the real sub-satellite point must project to the exact centre of a constructed grid carrying the real projection attributes) plus 3 real network tests against the live NOAA archive.
 
+### 32. Real drift detection for RealState -- #148's drift half closed — *enhancement*
+
+`RealState.drift_report()` was a hardcoded stub (always `n_live=0`) since #78/#85 -- fabricating synthetic numbers the way `DemoState` does for demo purposes would be actively misleading under a real deployment, so it stayed honestly empty rather than fake. Real detection now runs, wiring three previously-disconnected pieces: a real live sample (`compute_environment_features` computed once per real cycle, independent of which Group 1 models contribute -- a new `DeterministicForecast.env_features` field), a real reference distribution (`anemoi drift-reference-fit`, a new CLI command, fits `ReferenceDistribution` from real cached GDAS fields and persists it via the new `monitoring.reference_store` module -- local JSON plus a durable mirror through the same `CheckpointStore` the registry already uses), and `RealState.drift_report(model)` itself, comparing a rolling in-memory window of real live samples against the real reference via the existing, unchanged `detect_feature_drift`.
+
+**Investigated first, not assumed: does #148 depend on real ERA5T ingestion at all?** Confirmed live that `data.real_gridded.open_era5` already reads it -- ARCO-ERA5's own store (the same one already used for final ERA5) carries a real `valid_time_stop_era5t` attribute, confirmed running about 6 days behind real time when checked. That closes #148's stated "Depends On" for the skew half too, even though skew itself isn't wired yet (see below).
+
+**A real bug the tests caught, not inspection.** The first implementation of the lazy reference loader accessed `self._checkpoint_store` -- a property that raises `CheckpointStoreError` when no real S3 credentials are configured -- as a direct argument to `load_reference(...)`. Python evaluates that before the call happens, so any deployment without durable-storage credentials would never even attempt to read a perfectly real *local* reference file: `load_reference` was never reached at all. Fixed to resolve the store separately, degrading to local-only rather than silently skipping the read entirely. Found because a test wrote a real local reference file and then asserted `drift_report` would see it -- it didn't, on the first pass.
+
+**Skew (#148's other half) is not yet wired**, and deliberately not rushed to match drift's pace: it's a materially larger task than "fetch ERA5T" (already solved, see above) -- it means re-running the *entire* deterministic stack against ERA5T-sourced `GriddedFields` for a storm/time an operational cycle already ran days earlier, then pairing the two, which needs a way to look back at what operationally ran and to swap the input source through the existing inference path. Real, separate future work, tracked as the remainder of #148.
+
+**A real gap recorded, not hidden:** the live-sample window is in-memory only, not durably persisted -- it resets on every cold start. A long-lived warm container accumulates real signal over its own lifetime; one that recycles often may rarely reach `detect_feature_drift`'s own 30-sample minimum. Cross-restart persistence of live samples is separate future work.
+
+**Enforced by** `test_reference_store.py` (7 tests, including the durable round-trip and the unreachable-store degradation), `test_cli.py`'s 4 new `drift-reference-fit` tests, `test_real_inference_cycle.py`'s `env_features` coverage, and `test_api_real_state.py`'s 5 new tests exercising `RealState`'s real bookkeeping directly.
+
 ---
 
 ## Implementation → rebrand

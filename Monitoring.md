@@ -93,6 +93,28 @@ Loss above `baseline × 1.15` for **three consecutive checks**. A single recover
 
 ---
 
+## Production wiring: `RealState` (#148)
+
+The three signals above are the operational logic -- real, tested, unchanged since they were built. What was missing until 2026-09-22 was real data flowing through them in production: `api.real_state.RealState.drift_report()`/`skew_report()` were both hardcoded stubs (`n_live=0`/`n=0`, always), because a *real* deployment fabricating synthetic reference/live numbers the way `DemoState` does for its own demo purposes would be actively misleading, not just incomplete.
+
+**Feature drift is now real end to end:**
+
+1. **The live sample.** Every real cycle (`training.real_inference_cycle.build_real_deterministic_fn`) now computes `data.features.compute_environment_features` once, independent of which Group 1 models go on to contribute -- `DeterministicForecast.env_features`, `None` only when no real gridded field was available at all this cycle.
+2. **The reference distribution.** Fit offline, not by the live API process itself:
+
+   ```sh
+   anemoi drift-reference-fit --gdas-cache-dir ~/gdas_cache --registry-root ~/.anemoi/registry
+   ```
+
+   Iterates real cached GDAS fields (the same `{cache_dir}/{storm_id}/{valid_time}.npz` layout `anemoi gdas-cache` already writes), computes the same `compute_environment_features` a real cycle uses, and fits `ReferenceDistribution`. Persisted via the new `monitoring.reference_store` module -- local JSON plus a best-effort durable mirror through the same `CheckpointStore` `ModelRegistry` already uses, so a fresh Cloudflare Container cold start can pull a reference fit hours earlier from a different machine.
+3. **`RealState.drift_report(model)`** compares a rolling in-memory window of this process's own real live samples (capped at 500) against the real reference via `detect_feature_drift`, unchanged. Degrades honestly, not by fabricating: `n_live=0` when no reference has been fit yet, when `model` hasn't itself contributed to a real cycle this process's lifetime, or when fewer than `detect_feature_drift`'s own 30-sample minimum has been collected.
+
+**A real caveat worth knowing, not hidden:** the live-sample window is in-memory only, not durably persisted -- it resets on every cold start. A long-lived warm container accumulates real signal over its own lifetime, but one that recycles often may rarely reach the 30-sample minimum. Real cross-restart persistence of live samples is separate future work, not yet built.
+
+**Skew is not yet wired**, and it's a materially larger task than drift was: it isn't just "fetch ERA5T" (`data.real_gridded.open_era5` already reads it -- confirmed live 2026-09-22 that ARCO-ERA5's same store used for final ERA5 also carries the ERA5T tail, `valid_time_stop_era5t` running about 6 days behind real time), but re-running the *entire* deterministic stack against ERA5T-sourced `GriddedFields` for a storm/time an operational cycle already ran days earlier, then pairing the two. That needs a way to look back at what operationally ran and to swap the input source through the existing inference path -- tracked as the remaining half of [GitHub #148](https://github.com/jasonkolodziej/anemoi/issues/148).
+
+---
+
 ## Dashboards
 
 §8.3.
