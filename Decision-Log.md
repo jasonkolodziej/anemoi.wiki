@@ -179,6 +179,14 @@ Applied live 2026-09-22: lstm v1 (274.3), cnn v5 (248.3), gnn v4 (284.7), and pi
 
 **Fix.** `+layout.svelte` fetches `/v1/health` once and appends the real `anemoi_version` ("Scope v2.1 · Reference implementation · v2.2.0"), passed down to `MobileNav`'s own copy of the same footer rather than fetched twice. Self-correcting for every future version bump — nothing to remember to update by hand next time.
 
+### 22. #20's own fix introduced a real regression: the map reset itself mid-interaction — *moderate*
+
+**Defect.** `ConeMap.svelte`'s `fitBounds` effect guarded against re-fitting by comparing `JSON.stringify(bounds)` against the last value it fitted — correct for the infinite-loop bug it was built to close (§ Decision Log's earlier ConeMap entry), but it only skips re-fitting when the bounds *value* is byte-identical. #20's periodic-refresh fix made that a real problem: a live storm's real `history`/`latest_fix` genuinely shifts a little between some 60s polls, which changes `bounds`'s real value even though the user is still looking at the exact same cycle — so the map silently recentered/rezoomed on its own, discarding the user's pan/zoom, roughly every 60 seconds. Reported live against `EP172026`, an active storm, described as "after every so often, or during scroll or map touch" — the poll firing mid-interaction isn't caused by the interaction, it just happens to land then, which is what made it read as the touch itself triggering a reset.
+
+**Fix.** The guard now keys on `CyclePayload.cycle` (a new `cycleLabel` prop) instead of the bounds value — the map re-fits exactly once per cycle the user actually loaded (first view, running a new one, clicking a past-cycle button), and never again while a background poll quietly refreshes the same cycle's storm history underneath them. Still closes the original infinite-loop bug: `cycleLabel` doesn't change across the camera-sync feedback's repeated re-invocations of this effect either, so every re-schedule after the first is still a no-op.
+
+**Enforced by** `cone-map.spec.ts`'s new pan/zoom-preservation test — confirmed to actually catch the regression (not just pass vacuously) by re-running it against the pre-fix code and watching it fail on a real, if small (1px), camera shift before restoring the fix.
+
 ---
 
 ## Implementation → rebrand
