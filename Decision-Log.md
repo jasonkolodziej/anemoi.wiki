@@ -187,6 +187,18 @@ Applied live 2026-09-22: lstm v1 (274.3), cnn v5 (248.3), gnn v4 (284.7), and pi
 
 **Enforced by** `cone-map.spec.ts`'s new pan/zoom-preservation test — confirmed to actually catch the regression (not just pass vacuously) by re-running it against the pre-fix code and watching it fail on a real, if small (1px), camera shift before restoring the fix.
 
+### 23. `registry-reconcile`'s candidacy was metrics-only, and staged three unloadable checkpoints live — *major*
+
+**Defect.** #18's `registry-reconcile` compared candidates purely on `track_error_48h_nm`, with no check that a candidate was actually servable. `#78` introduced the `arch_params` tag every real checkpoint needs so `training.real_inference.load_trained_model` can reconstruct its architecture — every version registered before #78 lacks it and can never be loaded, regardless of how good its metric looks on paper. Found live, queuing a diffusion/fusion retrain and then running a real cycle to confirm fusion would actually be used afterward: `lstm v1`, `cnn v5`, and `gnn v4` — all pre-#78, all staged by #18's own reconcile run — produced `InferenceLoadError` on every real cycle. Only `transformer`/`pinn` could serve at all; `fusion` (needs all five Group 1 models) never engaged.
+
+**Fix.** Candidacy in `anemoi registry-reconcile` now also requires a real `arch_params` tag and `checkpoint_uri` — actually loadable, not just well-scored. Re-run live afterward: `lstm` → v8, `cnn` → v7, `gnn` → v5 (the best *loadable* version of each), restoring real 5-model Group 1 serving.
+
+**Enforced by** `test_registry_reconcile_skips_an_unloadable_version_even_with_better_metrics`.
+
+### 24. Storm names were parsed and then discarded — *enhancement*
+
+Both real sources carry a storm's public name — HURDAT2's header line (`AL092020, LAURA, ...`) and NHC's `CurrentStorms.json` (`{"id": "AL062026", "name": "Fay"}`) — but `Track` had no field for it, so every route downstream only ever exposed `storm_id`. Added `Track.name: str | None`, threaded through `data.hurdat2`'s header parsing (HURDAT2's own `UNNAMED` sentinel becomes `None`, not the literal string) and `data.live_atcf.fetch_current_storms` (TC-Vitals bulletins carry no name, so it's captured from `CurrentStorms.json` and passed in separately), into `StormSummary.name` and the console's storm card / detail header. `None` for an unnamed archive storm or a fully synthetic demo storm — never a fabricated name.
+
 ---
 
 ## Implementation → rebrand
