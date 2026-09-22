@@ -157,6 +157,14 @@ A real, safe (no training, no GPU — `registry.transition` is the only state it
 
 Applied live 2026-09-22: lstm v1 (274.3), cnn v5 (248.3), gnn v4 (284.7), and pinn v3 (298.1) replaced worse, more-recently-registered staging picks; transformer/diffusion/fusion were already correctly staged.
 
+### 19. Applying #18 live surfaced one more real gap: registry routes never refreshed — *moderate*
+
+**Defect.** `RealState._refresh_registry` (renamed `refresh_registry_if_stale`, now public) was only ever called from `run_cycle`. `/v1/registry`, `/v1/registry/{model}`, and `/v1/registry/pins/active` read `state.registry` directly with no refresh at all — found applying #18 live: the real `registry-reconcile` write landed in R2 immediately (confirmed via a fresh `anemoi registry-pull`), but the deployed API's warm in-memory copy kept serving the old, worse staging picks (`/v1/registry/lstm` still showed v7 staging) until an unrelated `run_cycle` call happened to both occur and find the 15-minute TTL already expired.
+
+**Fix.** `refresh_registry_if_stale` called at the top of all three registry routes now, same TTL-gated best-effort semantics `run_cycle` already had. `DemoState` gained a real no-op of the same name (nothing external ever writes to the demo registry, so there is nothing to refresh) rather than a per-caller `hasattr` check, matching the "exact same public surface" contract every other real/demo state method already keeps.
+
+**Enforced by** `test_registry_route_refreshes_a_stale_registry`.
+
 ---
 
 ## Implementation → rebrand
