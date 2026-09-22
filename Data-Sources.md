@@ -60,9 +60,10 @@ Being in the registry above means a source is *declared* -- role, latency, forma
 | `gdas_gfs` | Yes -- `data.real_gridded` / `data.gdas_cache` |
 | `era5` | Yes -- `data.real_gridded` / `data.era5_cache` |
 | `goes` | **No** -- `data.satellite` is synthetic-only; tracked as [GitHub #146](https://github.com/jasonkolodziej/anemoi/issues/146) |
-| `ndbc`, `sst_ohc`, `ensemble_perturbations`, `dropsonde`, `microwave` | **No** -- only referenced in `data.availability` for scheduling simulation, never actually fetched; tracked as [GitHub #147](https://github.com/jasonkolodziej/anemoi/issues/147) |
+| `microwave` | Yes (2026-09-22) -- `data.real_microwave` (RSS SSMIS, F16/F17/F18). Fetch + decode only, no storm-relative crop contract yet (nothing consumes that shape today) |
+| `ndbc`, `sst_ohc`, `ensemble_perturbations`, `dropsonde` | **No** -- only referenced in `data.availability` for scheduling simulation, never actually fetched; tracked as [GitHub #147](https://github.com/jasonkolodziej/anemoi/issues/147) |
 
-The five unimplemented opportunistic/optional sources are why `real_run_gnn.py` substitutes a lattice-graph view of cached `GriddedFields` for the GNN's intended irregular buoy/mesh input -- see that module's own docstring.
+The unimplemented opportunistic/optional sources are why `real_run_gnn.py` substitutes a lattice-graph view of cached `GriddedFields` for the GNN's intended irregular buoy/mesh input -- see that module's own docstring.
 
 ### Candidate real endpoints, verified 2026-09-22
 
@@ -73,7 +74,7 @@ Checked directly (real S3 listings, live HTTP/FTP fetches, real endpoint respons
 | `goes` | NOAA GOES-18/19 ABI (NODD) | NetCDF, per-channel | `s3://noaa-goes18/` / `s3://noaa-goes19/`, e.g. `ABI-L2-CMIPF/{yyyy}/{doy}/{hh}/OR_ABI-L2-CMIPF-M6C{ch}_G19_s..._e..._c....nc` | None -- anonymous (`aws s3 --no-sign-request`) |
 | `ndbc` | NOAA NDBC buoy / C-MAN | Fixed-width text | [`https://www.ndbc.noaa.gov/data/realtime2/{station}.txt`](https://www.ndbc.noaa.gov/data/realtime2/) (rolling 45 days) | None |
 | `dropsonde` | NOAA / AFRC (HRD) | BUFR / NetCDF, tarred per mission | [`ftp://ftp.aoml.noaa.gov/hrd/pub/data/dropsonde/HURR{yy}/operproc/{date}{letter}{mission}_BUFR.tar.gz`](ftp://ftp.aoml.noaa.gov/hrd/pub/data/dropsonde) | None -- anonymous FTP |
-| `microwave` | RSS (primary) | HDF5 | `ftp.remss.com` | **Requires a free account** -- register at [`register.remss.com`](https://register.remss.com/). The one real exception in this table. CIMSS's MIMIC-TC (`tropic.ssec.wisc.edu`) looked like a possible no-login alternative but was only confirmed as a web viewer, not a raw data API, in the time spent -- needs more digging before relying on it. |
+| `microwave` | RSS SSMIS (F16/F17/F18) -- **implemented**, see below | gzip'd raw uint8 bytemap, **not HDF5** (corrected 2026-09-22 against the real fetched format) | `ftp.remss.com` / `ftp.ssmi.com` (same server), e.g. `/ssmi/f18/bmaps_v08/y{yyyy}/m{mm}/f18_{yyyymmdd}v8.gz` | **Requires a free account** -- register at [`register.remss.com`](https://register.remss.com/). The one real exception in this table. |
 | `sst_ohc` | NOAA NCEI OISST v2.1 (SST) + NOAA OSPO OHC | NetCDF | SST: [`.../sea-surface-temperature-optimum-interpolation/v2.1/access/avhrr/{yyyymm}/oisst-avhrr-v02r01.{yyyymmdd}_preliminary.nc`](https://www.ncei.noaa.gov/data/sea-surface-temperature-optimum-interpolation/v2.1/access/avhrr/) (~1 day lag). OHC: ERDDAP griddap [`erddap.aoml.noaa.gov/hdb/erddap/griddap/UOHC_2026`](https://erddap.aoml.noaa.gov/hdb/erddap/griddap/UOHC_2026.html) | None |
 | `ensemble_perturbations` | NOAA GEFS (primary) + ECMWF ENS open data (secondary) | GRIB2 | GEFS: `s3://noaa-gefs-pds/gefs.{yyyymmdd}/{hh}/atmos/pgrb2ap5/gep{01-30}.t{hh}z.pgrb2a.0p50.f{lead}` (+ `.idx` sidecar, archive since 2017-01-01). ECMWF: `s3://ecmwf-forecasts/` or [`data.ecmwf.int/forecasts/{yyyymmdd}/{hh}z/ifs/0p25/enfo/...-enfo-ef.grib2`](https://data.ecmwf.int/forecasts/) (archive **only since April 2024**, coarser 0.25°, 50+1 members) | None -- both anonymous |
 
@@ -81,6 +82,30 @@ Two implementation notes worth carrying forward into #146/#147:
 
 - **GOES imagery has no byte-range `.idx` trick** the way `gdas_gfs`'s GRIB2 fetch does -- NetCDF isn't sliceable the same way, so real GOES ingestion likely needs full-object download or partial HTTP-range reads via `fsspec`/`h5netcdf` against the S3 objects directly, not the existing byte-range pattern.
 - **RTG_SST is stale as a target** -- NCEP retired RTG_SST_HR in February 2020 (corrected below, this page previously implied it as the real SST replacement). OISST v2.1 is the current, actively-updated real product.
+
+### Real microwave: `data.real_microwave`
+
+Implemented 2026-09-22 against real RSS SSMIS data (DMSP F16/F17/F18). RSS's anonymous FTP access is discontinued (`220 Anonymous access discontinued. See www.remss.com/register`, confirmed live) -- a real account is required (`RSS_FTP_USERNAME`/`RSS_FTP_PASSWORD`, see `example.env`).
+
+**Two RSS products exist under `/ssmi` and `/TC-winds` -- only one was implemented, deliberately:**
+
+- **`/TC-winds`** is a storm-specific "fix" product (ATCF-fix-format-derived: basin, cyclone number, timestamp, sensor, lat/lon, then a wind-radii block). Confirmed live against real currently-active storms (a real SMAP fix for `EP172026` matched the live API's own lat/lon almost exactly) -- but RSS doesn't publish the exact field-by-field meaning of the wind-radii columns anywhere findable, and guessing at them risked mislabelling real data as something it isn't. **Not implemented** for this reason.
+- **`/ssmi/{f16,f17,f18}/bmaps_v08/`** is the raw gridded product this module reads instead: a real, fully-specified binary format, verified two independent ways before writing any parsing code -- RSS's own reference Python reader (`ftp.remss.com:/ssmi/ssmi_support/python/ssmis_daily_v7.py` + `bytemaps.py`, fetched directly) and their public documentation ([`remss.com/missions/ssmi/`](https://remss.com/missions/ssmi/), "Gridded Binary Files" section) -- both agree exactly.
+
+**The real format**, for anyone who needs to touch this again without re-deriving it:
+
+| | |
+|---|---|
+| Path | `/ssmi/{sat}/bmaps_v08/y{yyyy}/m{mm}/{sat}_{yyyymmdd}v8.gz` |
+| Shape (after gunzip) | `(2, 5, 720, 1440)` uint8 -- (ascending/descending pass, variable, lat, lon) |
+| Variables, in order | time (fractional GMT hour), 10m wind speed, water vapor, cloud liquid water, rain rate |
+| Grid | 0.25° global; cell (0,0) centred at lat -89.875, lon 0.125 (0-360°E convention) |
+| Decode | `real = byte * scale + offset` for `byte <= 250`; scale/offset per variable: time 0.1/0, wind 0.2/0, vapor 0.3/0, cloud 0.01/-0.05, rain 0.1/0 |
+| Byte flags (`byte > 250`) | 251 = missing due to rain, 252 = sea ice, 253 = bad observation, 254 = no observation, 255 = land -- this module masks all five to NaN rather than distinguishing them, since nothing here needs that distinction yet |
+
+**Verified correct, not just "ran without crashing":** decoded real 2026-09-21 data end to end (physically sane wind/vapor/cloud/rain ranges), then checked real coverage density by latitude band -- 11-17% in the tropics (`-10°` to `30°`) vs ~29% at `-60°` to `-30°`, matching expected single-polar-orbiter swath geometry (narrower equatorial overlap). A zero-coverage box directly over a real active storm (`EP172026`) turned out to be a genuine same-day gap in that satellite's tropical coverage, not a decode bug.
+
+**Deliberately scoped to fetch + decode only** -- no storm-relative crop contract the way `data.satellite` has for GOES, since no model architecture currently consumes this shape. Building one now would be inventing an interface nobody's asked for yet.
 
 ---
 

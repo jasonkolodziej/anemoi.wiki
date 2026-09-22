@@ -221,6 +221,20 @@ Applying #23's fix live (`lstm`→v8, `cnn`→v7, `gnn`→v5, all now loadable, 
 
 **Note.** This only fixes the console's honesty about the gap -- the real skew/drift audit itself is unbuilt, tracked as GitHub #148. Also surfaced two other real, previously-untracked gaps during the same review: GOES satellite ingestion is synthetic-only (GitHub #146) and five more registered data sources (`ndbc`/`dropsonde`/`microwave`/`sst_ohc`/`ensemble_perturbations`) have no real fetch implementation at all, only availability-simulation stand-ins (GitHub #147).
 
+### 29. Real SSMIS microwave fetch/decode -- first of #147's five sources closed — *enhancement*
+
+`data.real_microwave` implements real RSS SSMIS (DMSP F16/F17/F18) fetch and decode -- the first of #147's five unimplemented sources to close, prompted by the user registering a real RSS account and asking to verify FTP login before building anything.
+
+**Two products exist at RSS; only one was implemented, deliberately.** `/TC-winds` (storm-specific ATCF-fix-format-derived records) was investigated first -- confirmed live against `EP172026`'s real position -- but RSS doesn't publish the exact wind-radii column semantics anywhere findable, and this codebase's standing rule against guessing at field meanings (real risk: mislabelling real data as something it isn't) ruled it out for now. `/ssmi/{sat}/bmaps_v08/` -- a fully-specified binary bytemap -- was implemented instead, verified two independent ways (RSS's own reference Python reader, fetched directly from their FTP support directory, and their public documentation) before any parsing code was written; both agreed exactly.
+
+**Correctness verified beyond "didn't crash":** decoded real 2026-09-21 data end to end (physically sane value ranges for all five variables), then checked real coverage density by latitude band -- 11-17% in the tropics vs ~29% at -60°/-30°, matching expected single-polar-orbiter swath geometry. A real zero-coverage box directly over `EP172026` turned out to be a genuine same-day gap in that satellite's tropical coverage that day, not a decode bug -- worth recording since it's the kind of result that looks like a bug until checked.
+
+**Deliberately fetch + decode only** -- no storm-relative crop contract the way `data.satellite` has for GOES, since no model architecture currently consumes this shape yet.
+
+**Two stale things corrected along the way:** `sources.py`'s `microwave` entry claimed HDF5 (real format is a gzip'd raw uint8 bytemap); `real_gridded.py`'s SST placeholder comment still named RTG_SST (see #26's numpy entry for the "stale reference, not a resolved-state defect" pattern -- same class of issue, different source, second occurrence in one day).
+
+**Enforced by** `tests/test_real_microwave.py` -- 11 unit tests (byte-layout decode, all 5 real flag codes, grid convention, error handling) plus 1 real network test against the live FTP endpoint (opt-in, needs real credentials).
+
 ---
 
 ## Implementation → rebrand
