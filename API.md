@@ -122,6 +122,9 @@ as a sibling `products` field on the same response:
   "per_model_tracks": {
     "lstm": [{"lead_hours": 12, "lat": 23.41, "lon": -73.20, "wind_kt": 86.9}]
   },
+  "missing_model_reasons": {
+    "pinn": "no real live feature, checkpoint, or env standardisation stats"
+  },
   "intensity_pdf": [{"lead_hours": 12, "p10": 74.2, "p25": 81.0, "p50": 88.6, "p75": 95.1, "p90": 102.3}],
   "landfall_probability": null,
   "notes": [],
@@ -130,6 +133,8 @@ as a sibling `products` field on the same response:
 ```
 
 `per_model_tracks` is each contributing model's own track before fusion, keyed the same as `contributors` — real, not derived after the fact (see [Inference Cycle](Inference-Cycle#a-real-deterministic_fn-and-ensemble_fn-not-just-the-synthetic-demo-ones-78-85)). Empty (`{}`) for the synthetic fallback and demo cycles.
+
+`missing_model_reasons` is the mirror image — why each Group 1 model that *isn't* in `contributors`/`per_model_tracks` was skipped, keyed the same way. Real, not derived after the fact: also previously computed and then discarded unless every model failed. Empty (`{}`) for the synthetic fallback and demo cycles, same as `per_model_tracks`.
 
 ### Flag vocabulary
 
