@@ -59,14 +59,14 @@ Being in the registry above means a source is *declared* -- role, latency, forma
 | `besttrack_final` | Yes -- `data.hurdat2` |
 | `gdas_gfs` | Yes -- `data.real_gridded` / `data.gdas_cache` |
 | `era5` | Yes -- `data.real_gridded` / `data.era5_cache` |
-| `goes` | **No** -- `data.satellite` is synthetic-only; tracked as [GitHub #146](https://github.com/jasonkolodziej/anemoi/issues/146) |
+| `goes` | Yes (2026-09-22) -- `data.real_goes` (GOES-18/19 ABI: CMIPF for IR/WV/VIS, SSTF for SST, RRQPEF for rain rate) |
 | `microwave` | Yes (2026-09-22) -- `data.real_microwave` (RSS SSMIS, F16/F17/F18) |
 | `ndbc` | Yes (2026-09-22) -- `data.real_ndbc` (NDBC realtime2) |
 | `sst_ohc` | Partial (2026-09-22) -- SST half real via `data.real_sst` (NCEI OISST v2.1); OHC half deliberately not implemented, see below |
 | `ensemble_perturbations` | Yes (2026-09-22) -- `data.real_ensemble` (NOAA GEFS only; ECMWF ENS not needed) |
 | `dropsonde` | Yes (2026-09-22) -- `data.real_dropsonde` (NOAA/AFRC, real BUFR decode via eccodes) |
 
-`goes` (GitHub #146) is the only source with no real fetch at all. Every implemented source here is **fetch + decode only** -- none are wired into a model's real input contract yet, since nothing currently consumes these shapes; that's real, separate future work. This is also why `real_run_gnn.py` still substitutes a lattice-graph view of cached `GriddedFields` for the GNN's intended irregular buoy/mesh input rather than reading `data.real_ndbc`/`data.real_dropsonde` directly -- see that module's own docstring.
+Every real source in the registry above now has a real fetch implementation -- `sst_ohc`'s OHC half is the only deliberate exception, see below. `data.real_goes` is also the one source wired all the way to its real consumer's exact shape (`SatelliteCrop`, same channel order `models.cnn.build_cnn` expects) rather than fetch-only; every other source here is still fetch + decode only, since nothing else currently consumes those shapes -- that's real, separate future work. This is also why `real_run_gnn.py` still substitutes a lattice-graph view of cached `GriddedFields` for the GNN's intended irregular buoy/mesh input rather than reading `data.real_ndbc`/`data.real_dropsonde` directly -- see that module's own docstring.
 
 ### Candidate real endpoints, verified 2026-09-22
 
@@ -74,17 +74,38 @@ Checked directly (real S3 listings, live HTTP/FTP fetches, real endpoint respons
 
 | Source | Provider / product | Format | Real URI | Credentials |
 |---|---|---|---|---|
-| `goes` | NOAA GOES-18/19 ABI (NODD) | NetCDF, per-channel | `s3://noaa-goes18/` / `s3://noaa-goes19/`, e.g. `ABI-L2-CMIPF/{yyyy}/{doy}/{hh}/OR_ABI-L2-CMIPF-M6C{ch}_G19_s..._e..._c....nc` | None -- anonymous (`aws s3 --no-sign-request`) |
+| `goes` | NOAA GOES-18/19 ABI (NODD) -- **implemented**, see below | NetCDF, per-channel/product | `s3://noaa-goes18/` / `s3://noaa-goes19/`, e.g. `ABI-L2-CMIPF/{yyyy}/{doy}/{hh}/OR_ABI-L2-CMIPF-M6C{ch}_G19_s..._e..._c....nc` | None -- anonymous (`aws s3 --no-sign-request`) |
 | `ndbc` | NOAA NDBC buoy / C-MAN -- **implemented**, `data.real_ndbc` | Whitespace-separated text, **not JSON/NetCDF** (corrected 2026-09-22) | [`https://www.ndbc.noaa.gov/data/realtime2/{station}.txt`](https://www.ndbc.noaa.gov/data/realtime2/) (rolling 45 days, not the registry's earlier unverified "rolling 3yr") | None |
 | `dropsonde` | NOAA / AFRC (HRD) -- **implemented**, `data.real_dropsonde` | Real WMO BUFR (tarred per mission), decoded via `eccodes` | [`ftp://ftp.aoml.noaa.gov/hrd/pub/data/dropsonde/HURR{yy}/operproc/{date}{letter}{mission}_BUFR.tar.gz`](ftp://ftp.aoml.noaa.gov/hrd/pub/data/dropsonde) | None -- anonymous FTP |
 | `microwave` | RSS SSMIS (F16/F17/F18) -- **implemented**, see below | gzip'd raw uint8 bytemap, **not HDF5** (corrected 2026-09-22 against the real fetched format) | `ftp.remss.com` / `ftp.ssmi.com` (same server), e.g. `/ssmi/f18/bmaps_v08/y{yyyy}/m{mm}/f18_{yyyymmdd}v8.gz` | **Requires a free account** -- register at [`register.remss.com`](https://register.remss.com/). The one real exception in this table. |
 | `sst_ohc` | SST: NOAA NCEI OISST v2.1 -- **implemented**, `data.real_sst`. OHC: NOAA OSPO ERDDAP -- investigated, **not implemented** (see below) | NetCDF | SST: [`.../sea-surface-temperature-optimum-interpolation/v2.1/access/avhrr/{yyyymm}/oisst-avhrr-v02r01.{yyyymmdd}_preliminary.nc`](https://www.ncei.noaa.gov/data/sea-surface-temperature-optimum-interpolation/v2.1/access/avhrr/) (~1 day lag, confirmed live). OHC: ERDDAP griddap [`erddap.aoml.noaa.gov/hdb/erddap/griddap/UOHC_2026`](https://erddap.aoml.noaa.gov/hdb/erddap/griddap/UOHC_2026.html) or `TCHP` -- **real data stops 2026-01-26**, confirmed via a real query, ~8 months stale | None |
 | `ensemble_perturbations` | NOAA GEFS -- **implemented**, `data.real_ensemble`. ECMWF ENS open data -- not needed, GEFS alone covers the real conditioning use case | GRIB2 | GEFS: `s3://noaa-gefs-pds/gefs.{yyyymmdd}/{hh}/atmos/pgrb2ap5/gep{01-30}.t{hh}z.pgrb2a.0p50.f{lead}` (+ `.idx` sidecar, real archive **since 2017-01-01**, verified via direct S3 listing -- not the registry's earlier unverified "rolling 1yr"). ECMWF (unimplemented): `s3://ecmwf-forecasts/` or [`data.ecmwf.int/forecasts/{yyyymmdd}/{hh}z/ifs/0p25/enfo/...-enfo-ef.grib2`](https://data.ecmwf.int/forecasts/) (archive only since April 2024, coarser 0.25°) | None -- both anonymous |
 
-Two implementation notes worth carrying forward into #146/#147:
-
-- **GOES imagery has no byte-range `.idx` trick** the way `gdas_gfs`'s GRIB2 fetch does -- NetCDF isn't sliceable the same way, so real GOES ingestion likely needs full-object download or partial HTTP-range reads via `fsspec`/`h5netcdf` against the S3 objects directly, not the existing byte-range pattern.
 - **RTG_SST is stale as a target** -- NCEP retired RTG_SST_HR in February 2020 (corrected below, this page previously implied it as the real SST replacement). OISST v2.1 is the current, actively-updated real product.
+
+### Real GOES: `data.real_goes`
+
+Implemented 2026-09-22, closing [GitHub #146](https://github.com/jasonkolodziej/anemoi/issues/146) -- the only source in this table that's wired all the way to its real consumer's exact shape (`data.satellite.SatelliteCrop`, same channel order `models.cnn.build_cnn` expects), not fetch-only like everything else here.
+
+Five real products, one per CNN channel, each verified live (real file, real variable, real units) before writing any fetch code:
+
+| Channel | Real product | Real variable | Real units |
+|---|---|---|---|
+| `ir_brightness_temp_k` | `ABI-L2-CMIPF` channel 14 | `CMI` | K (11.2 um clean LW IR window) |
+| `water_vapor_brightness_temp_k` | `ABI-L2-CMIPF` channel 9 | `CMI` | K (6.9 um mid-level WV) |
+| `visible_reflectance` | `ABI-L2-CMIPF` channel 2 | `CMI` | 0-1 albedo (0.64 um red visible) |
+| `sst_c` | `ABI-L2-SSTF` | `SST` | K, converted to C here |
+| `rain_rate_mm_hr` | `ABI-L2-RRQPEF` | `RRQPE` | mm h-1 (already real units) |
+
+**No byte-range `.idx` trick exists for NetCDF the way GRIB2 has one** -- this page previously flagged that as an open question. Resolved: a real full-disk channel-2 file is ~430 MB, too large to download whole, so this reads lazily instead via `fsspec`'s HTTP filesystem + `h5netcdf`'s chunked HDF5 access. Confirmed live: slicing a real 64x64 storm-relative crop out of that 430 MB file transfers only ~8 MB over HTTP -- a real ~50x reduction, not a full download.
+
+**Real geolocation, not a flat lat/lon approximation.** GOES imagery lives in the ABI Fixed Grid -- a geostationary projection, scan angles in radians from the sub-satellite point, not a regular lat/lon grid. Converting a storm's real position into the correct pixel index needs the real projection math NOAA's own `goes_imager_projection` metadata parameterises (perspective height, ellipsoid, sub-satellite longitude). Added `pyproj` as a new dependency -- safer than hand-rolling geostationary-projection trigonometry, where a subtle bug would silently misplace every crop rather than raise anything. Verified against a real active storm's real position (AL062026 "Fay") before trusting it: the projected pixel index landed on 100% real, non-missing reflectance data in the physically sane 0-1 range.
+
+**Real `DQF` (data quality flag) is honoured, not ignored.** Every product carries one; `DQF != 0` becomes NaN rather than being silently included as good data. This mattered in practice, not just in theory: a real SST crop near an active storm came back entirely `DQF=2` (out-of-range) -- 4095 of 4096 pixels -- a real, physically plausible cloud-cover gap near a storm (SST retrieval needs clear sky), not a decode bug. Confirmed by cross-checking the real DQF values directly rather than assuming.
+
+**Satellite selection is manual, not auto-detected by basin.** `G19` (GOES-East, sub-satellite longitude -75.0) is the real default -- this project's only trained basin is Atlantic. `G18` (GOES-West, -137.2) is available for a caller that wants Pacific coverage. No basin-based auto-selection is built, since nothing calls this with a basin yet.
+
+**Enforced by** `tests/test_real_goes.py` -- 8 unit tests (filename-timestamp parsing, nearest-scan selection, the real geostationary projection verified against a constructed Dataset carrying the exact real projection attributes -- the sub-satellite point must project to the grid centre -- DQF masking, off-edge-crop error handling) plus 3 real network tests (live archive listing, the full 5-product pipeline, and a dual-source parity check against `data.satellite`'s synthetic ranges -- #146's own acceptance criterion).
 
 ### Real microwave: `data.real_microwave`
 

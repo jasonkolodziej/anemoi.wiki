@@ -252,6 +252,23 @@ None of the five sources from #147 are wired into a real model input contract --
 
 **Enforced by** `test_real_ndbc.py` (7 tests + 1 network), `test_real_sst.py` (3 tests + 1 network), `test_real_ensemble.py` (4 tests + 2 network), `test_real_dropsonde.py` (6 tests + 2 network) -- all network tests run locally against the real live endpoints during this pass, not just left to CI's default skip.
 
+### 31. Real GOES-18/19 satellite ingestion -- #146 closed, the last unimplemented registered source — *enhancement*
+
+`data.real_goes` implements the sixth and last unimplemented source, closing [GitHub #146](https://github.com/jasonkolodziej/anemoi/issues/146). Unlike #29/#30's five sources (fetch/decode only, nothing consumes the shape yet), this one is wired all the way to its real consumer: `models.cnn.build_cnn` already expects `data.satellite.SatelliteCrop`'s exact 5-channel shape, so this fills that shape with real data rather than inventing a new contract.
+
+**Five real NOAA products, one per CNN channel** -- `ABI-L2-CMIPF` (channels 14/9/2 for IR/WV/VIS), `ABI-L2-SSTF` for SST, `ABI-L2-RRQPEF` for rain rate. Each verified live (real file, real variable name, real units) before writing any fetch code, same standard as every #147 source.
+
+**Two real engineering problems solved, not just "fetch a file":**
+
+1. **Full-object download isn't viable.** A real full-disk channel-2 file is ~430 MB -- too large to fetch per crop per cycle. Resolved a previously-open question on this page ("GOES imagery has no byte-range `.idx` trick"): confirmed live that lazy reads via `fsspec`'s HTTP filesystem + `h5netcdf`'s chunked HDF5 access transfer only ~8 MB for a real 64x64 storm-relative crop, not the full object.
+2. **GOES imagery isn't on a lat/lon grid.** It's the ABI Fixed Grid, a geostationary projection (scan angles in radians from the sub-satellite point). Added `pyproj` -- deliberately not hand-rolled trigonometry, since a projection bug there would silently misplace every crop rather than raise anything loud. Verified against a real active storm's real position (`AL062026` "Fay") before trusting it for anything: the projected pixel index landed on 100% real, non-missing data in the physically sane range.
+
+**Real `DQF` (data quality flag) is honoured.** Confirmed this matters in practice: a real SST crop near an active storm came back entirely `DQF=2` (out-of-range, 4095/4096 pixels) -- a real, physically plausible cloud-cover gap (SST retrieval needs clear sky), not a decode bug. Cross-checked the real DQF values directly rather than assuming a code path was broken.
+
+**Satisfies all four of #146's acceptance criteria**, including the dual-source parity check against `data.satellite`'s synthetic-generator ranges, verified with a real network test rather than asserted without running it.
+
+**Enforced by** `tests/test_real_goes.py` -- 8 unit tests (including a projection-correctness test: the real sub-satellite point must project to the exact centre of a constructed grid carrying the real projection attributes) plus 3 real network tests against the live NOAA archive.
+
 ---
 
 ## Implementation → rebrand
