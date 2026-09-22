@@ -113,19 +113,26 @@ The console (`console/`) is dark-only — no light mode to branch on. Tokens liv
 
 **Neutral scale** — "Storm Dark", blue-slate rather than pure black so the (often cool) god colours don't fight the background:
 
-| Token | Value | Role |
-|---|---|---|
-| `--color-bg` | `#0a0e17` | Page background |
-| `--color-surface` | `#111827` | Card / panel fill |
-| `--color-surface-raised` | interpolated | Elevated chip / hover fill |
-| `--color-border` | `#1e293b` | Default hairline |
-| `--color-border-strong` | extrapolated | Emphasized hairline, input borders |
-| `--color-text` | `#e7ecf3` | Body text — kept distinct from Fusion's `#F8FAFC`; see the colour rule above, a data colour never doubles as UI chrome |
-| `--color-text-muted` | `#94a3b8` | Secondary text |
-| `--color-text-faint` | `#64748b` | Tertiary / meta text |
-| `--color-action` | `#60a5fa` | The one interactive hue outside the god palette — links, focus rings, primary buttons |
+| Token | Hex | OKLCH | Role |
+|---|---|---|---|
+| `--color-bg` | `#0A0E17` | `oklch(16.43% 0.0202 265.75)` | Page background |
+| `--color-surface` | `#111827` | `oklch(21.01% 0.0318 264.66)` | Card / panel fill |
+| `--color-surface-raised` | interpolated | interpolated | Elevated chip / hover fill |
+| `--color-border` | `#1E293B` | `oklch(27.95% 0.0368 260.03)` | Default hairline |
+| `--color-border-strong` | extrapolated | extrapolated | Emphasized hairline, input borders |
+| `--color-text` | `#E7ECF3` | `oklch(94.1% 0.011 256.70)` | Body text — kept distinct from Fusion's `#F8FAFC`; see the colour rule above, a data colour never doubles as UI chrome |
+| `--color-text-muted` | `#94A3B8` | `oklch(71.07% 0.0351 256.79)` | Secondary text |
+| `--color-text-faint` | `#64748B` | `oklch(55.44% 0.0407 257.42)` | Tertiary / meta text |
+| `--color-action` | `#60A5FA` | `oklch(71.4% 0.143 254.62)` | The one interactive hue outside the god palette — links, focus rings, primary buttons |
 
 **Status tokens** — `--color-status-online/training/degraded/offline` alias onto existing tokens rather than introducing new hues (`online` → Clear, `training` → Euronotus, `degraded` → Lips, `offline` → not yet decided). These exist specifically so a "how healthy is this model/cycle right now" signal (e.g. the storm page's "N/M models contributing" badge, keyed off the real `contributors`/`missing_model_reasons` cycle data) never has to reach for a god colour to say it — a status is not a data colour and must stay visually distinct from the six-god set per the colour rule above.
+
+| State | Hex | OKLCH | Meaning |
+|---|---|---|---|
+| Online | `#22D3EE` | `oklch(79.71% 0.1339 211.53)` | Healthy / contributing |
+| Training | `#FB923C` | `oklch(75.76% 0.1590 55.93)` | Model active but still training |
+| Degraded | `#A3E635` | `oklch(84.93% 0.2073 128.85)` | Reduced capability / degraded quality |
+| Offline | `#64748B` | `oklch(55.44% 0.0407 257.42)` | Not yet decided; muted neutral fallback |
 
 **Panel headers** (`CardTitle`/`CardHeader`) — uppercase, `--color-text-muted`, `0.08em` tracking, `13px`, medium weight, with a `--color-border` bottom hairline separating the header from body. Applies to every `Card` in the console (Model Pantheon, Cycle status, Flags & notes, registry/monitoring cards, etc.) — one shared component, so this is enforced structurally rather than by convention.
 
