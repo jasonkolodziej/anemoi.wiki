@@ -48,6 +48,18 @@ uv run anemoi schedule 2026-08-06 --worst-case
 
 ---
 
+## The GCP training instance
+
+`anemoi-train-1` (GPU, real training only — never in the request path) does not need to run 24/7, and running it idle is a real, found cost mistake, not a defensible steady state: confirmed live (2026-09-17) via `gcloud compute ssh` — 8+ hours uptime, 0% GPU utilization, no active session, after its most recent real training run had already completed.
+
+**The correct pattern is wake → check → (train if due) → shut down, not "stay on."** `anemoi retrain-check` (see [Retraining Triggers](Retraining-Triggers)) is built for exactly this: on an ordinary day it evaluates real triggers, finds nothing due, and exits in seconds without touching the GPU; on the rare day a trigger fires (the 1st of the month, May 1, or a real >500-synoptic-time data-volume threshold), it runs the real multi-hour training wave. A [GCP instance schedule](https://cloud.google.com/compute/docs/instances/schedule-instance-start-stop) waking the instance once daily, with a startup script invoking `anemoi retrain-check` and then stopping the instance when it returns (regardless of outcome), gets genuine autonomy — no human SSH session required on an ordinary day — for a small fraction of the cost of leaving a GPU box running continuously. This is provisioning, not code, and is not stood up automatically by anything in this repo; see [Decision Log](Decision-Log) for the real registry/promotion bugs `anemoi retrain-check`'s own dispatch logic depends on having been fixed first.
+
+**Drift/skew triggers cannot fire against a real deployment yet** (see [Roadmap §7](Roadmap#7-autonomous-retraining-orchestration--calendardata-volume-done-driftskew-blocked-on-real-data)), so today's real cadence is: idle almost every day, a few hours on the 1st of each month, a few hours on May 1, and rare data-volume-triggered days — nothing that benefits from the instance staying warm between cycles.
+
+To stop it manually right now: `gcloud compute instances stop anemoi-train-1 --zone=us-central1-b` (this preserves the disk; nothing is deleted). To check its state: `gcloud compute instances list`.
+
+---
+
 ## Alerting
 
 §8.3. PagerDuty / Slack on:
@@ -106,4 +118,4 @@ Trigger a **Stage B re-fine-tune only** for the affected model — the pretraine
 
 ---
 
-Related: [Inference Cycle](Inference-Cycle) · [Degraded Modes](Degraded-Modes) · [Monitoring](Monitoring) · [Model Registry](Model-Registry)
+Related: [Inference Cycle](Inference-Cycle) · [Degraded Modes](Degraded-Modes) · [Monitoring](Monitoring) · [Model Registry](Model-Registry) · [Retraining Triggers](Retraining-Triggers) · [Roadmap](Roadmap)

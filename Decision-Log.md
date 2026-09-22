@@ -123,6 +123,42 @@ Against a 45–55 nm baseline, a production threshold of 90 nm would admit a sys
 
 ---
 
+## Found live in the deployed registry (2026-09-22)
+
+Four related defects, found investigating why the deployed lstm's staging pick was worse than two older, unstaged versions — the underlying cause of all four is the same: staging was never actually being protected against regression.
+
+### 15. Promotion compared against the wrong incumbent (§5.3, §5.7) — *major*
+
+**Defect.** `real_orchestrator.py`/`cli.cmd_train` computed a candidate's promotion incumbent as `registry.versions(name)[-1]` — whichever version was registered *last*, regardless of stage. A candidate only ever had to beat its immediate predecessor, not the version real inference was actually using. Confirmed live: lstm's staging pick (`track_error_48h_nm=300.5`) was worse than two older, never-staged versions (274.3, 274.6) that had simply never been compared against each other.
+
+**Fix.** `ModelRegistry.champion(name)` — production, else staging, else `None` — the same lookup `real_inference_cycle.py` already used to pick which checkpoint to serve. Both call sites now compare against it instead of `versions(...)[-1]`.
+
+**Enforced by** `ModelRegistry.champion`, `test_registry.py`'s champion tests, `test_real_orchestrator.py::test_incumbent_is_the_champion_not_the_most_recently_registered_version`.
+
+### 16. `transition` never archived a staging incumbent (§5.3) — *moderate*
+
+**Defect.** `ModelRegistry.transition`'s own docstring always promised "archiving any incumbent in that stage," but the code only ever did it for `Stage.PRODUCTION`. Two versions promoted to staging in sequence could both end up marked `staging` simultaneously — the on-disk state was inconsistent even though `in_stage`'s `reversed()` search papered over it by always returning the newest match.
+
+**Fix.** Generalised the archiving check to `Stage.PRODUCTION` and `Stage.STAGING` alike.
+
+**Enforced by** `test_promoting_a_new_staging_version_archives_the_incumbent`.
+
+### 17. Fusion never checked whether its latent signature still matched what was being served (§5.7) — *major*
+
+**Defect.** `tracking.registry` has recorded a real `latent_signature` per derived model since #22 (decision #4 above), but `real_inference_cycle._real_fusion_forecast` never checked it — `production`/`in_stage` were looked up independently per model, with zero cross-model consistency check before combining their outputs through a learned `ConsensusFusion`. A Group 1 model's staging pick changing (including via #15's own fix, or #18's remediation below) could silently desync it from what fusion was actually trained on, with nothing erroring or even flagging it.
+
+**Fix.** `_real_fusion_forecast` now computes the real signature of the Group 1 versions actually in use and refuses (degrades to the honest non-learned consensus, the same fallback already used for "fewer than five real") whenever it doesn't match the champion fusion version's own recorded `latent_signature`.
+
+**Enforced by** `test_real_fusion_forecast_refuses_a_stale_latent_signature`.
+
+### 18. Remediation: `anemoi registry-reconcile` — *operational*
+
+A real, safe (no training, no GPU — `registry.transition` is the only state it touches) command that re-evaluates staging for every model's already-registered versions against the corrected comparison, for versions mis-staged by #15 before the fix landed. Skips any model with a production version (§5.3's manual gate stays manual). Excludes non-finite (`NaN`) metrics from consideration — found while building this tool: several models' early real runs (v1, sometimes v2/v3) had a `NaN` `track_error_48h_nm`, and Python's `min()` over values including `NaN` is unreliable (`NaN` never compares less than anything). Warns when re-staging a Group 1 model desyncs a derived model's `latent_signature` — see #17.
+
+Applied live 2026-09-22: lstm v1 (274.3), cnn v5 (248.3), gnn v4 (284.7), and pinn v3 (298.1) replaced worse, more-recently-registered staging picks; transformer/diffusion/fusion were already correctly staged.
+
+---
+
 ## Implementation → rebrand
 
 ### 14. Two product names for one platform — *naming*

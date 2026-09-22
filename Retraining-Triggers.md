@@ -26,6 +26,26 @@ jobs = evaluate_all(now, SeasonState(active_storms=("AL092026",)),
 
 ---
 
+## Running it unattended: `anemoi retrain-check`
+
+`evaluate_all` was real and well-tested from the start, but nothing outside tests ever called it — confirmed by grep, zero real callers before this command existed. `anemoi retrain-check` closes that gap: it gathers real signals and dispatches real training.
+
+```bash
+anemoi retrain-check --hurdat2 <real archive> --api-url https://anemoi-api-real.<account>.workers.dev
+```
+
+Real signals gathered, each degrading honestly rather than crashing on failure:
+
+- **`now`** — real wall-clock UTC (or `--now <iso>` to evaluate a specific date, e.g. for backtesting).
+- **`new_synoptic_times`** — a real count of HURDAT2 fixes newer than the most recently *registered* Group 1 version (any stage) — "how much real data has accumulated since we last tried training at all."
+- **Active storms and per-model drift** — a real query against `--api-url`'s `/v1/storms` and `/v1/monitoring/drift/{model}`; an unreachable API degrades to an empty/no-drift signal with a printed warning, not a crash (this must be safe to run every day, unattended).
+
+**Only `scheduled_monthly`/`preseason`/`data_volume` are dispatched.** All three produce the identical job shape (every Group 1 model plus the derived cascade), which is exactly `train-schedule`'s own default schedule — dispatch is just invoking that same machinery. `nightly_latent` and isolated drift/skew retrains are *reported*, not dispatched (see [Roadmap §7](Roadmap#7-autonomous-retraining-orchestration--calendardata-volume-done-driftskew-blocked-on-real-data) for why, and for the real blocker on drift/skew ever firing against a real deployment at all: neither has a real data pipeline behind it yet).
+
+`--dry-run` evaluates and prints without ever dispatching training — the safe way to check what would happen. Exit code 0 means "evaluated successfully" (whether or not anything fired); a real training failure inside the dispatched schedule still returns 1, same as `train-schedule`.
+
+---
+
 ## The cascade
 
 v2's drift trigger said: **"retrain the affected model only."** Applied to any Group 1 model, that is wrong.

@@ -117,4 +117,27 @@ For the 2026 season NHC is issuing an **experimental cone built from ellipses ra
 
 ---
 
-Related: [References](References) · [Decision Log](Decision-Log) · [Configuration Reference](Configuration-Reference) · [Getting Started](Getting-Started)
+## 7. Autonomous retraining orchestration — calendar/data-volume done; drift/skew blocked on real data
+
+`training.triggers.evaluate_all` (§5.5) has been real and well-tested since #22, but nothing outside tests ever called it — confirmed by grep, zero real callers in `src/` before `anemoi retrain-check` existed. **Done:** `anemoi retrain-check` gathers real signals (calendar, a real HURDAT2 data-volume count, a best-effort live-storm/drift query against a running API) and dispatches the real `train-schedule` machinery when `scheduled_monthly`/`preseason`/`data_volume` fires — the one entry point meant to run unattended (a cron/systemd timer, a GCP instance-schedule startup script), not watched by a human. See [Retraining Triggers](Retraining-Triggers).
+
+**Still genuinely open, and this is the real blocker for full autonomy:**
+
+- **Drift has no real reference distribution.** `monitoring.drift.ReferenceDistribution` needs real live-feature samples collected over time to compare against; nothing in this codebase persists a rolling buffer of real live features per model. `api.real_state.RealState.drift_report` is honestly stubbed (`DriftReport(features=(), n_live=0)`) rather than fabricated — see its own doc comment.
+- **Skew has no real ERA5T ingestion path.** `monitoring.skew`'s audit needs real paired ERA5T-vs-operational samples; `RealState.skew_report` is the same honest zero-stub. Real ERA5T access (Copernicus CDS's near-real-time preliminary product, ~5 days after the fact per `monitoring.skew.AUDIT_DELAY`) is unbuilt.
+- **Which model a system-wide skew alert should re-fine-tune is undefined.** The audit measures "the deterministic stack" collectively; `training.triggers.on_skew(model)` needs one specific model. Nothing in the scope or this codebase resolves that mapping — flagged in `anemoi retrain-check` rather than guessed at.
+- **`nightly_latent` (diffusion-only refresh) and isolated drift/skew retrains don't fit `orchestrator.build_schedule`'s shape.** That builder always produces "these Group 1 models plus the full derived chain" — a diffusion-only refresh (keeping existing Group 1 checkpoints) or a single drifted model's isolated retrain needs a different, real dispatcher. `anemoi retrain-check` reports these jobs but does not dispatch them, on purpose, rather than force-fitting them through the wrong shape.
+
+Until the first two are real, "little human intervention" is honestly true only for the calendar/data-volume triggers — which is most of what §5.5 actually specifies firing regularly (drift/skew are the exception-driven ones). See [Retraining Triggers](Retraining-Triggers) and the GCP operations note in [Operations Runbook](Operations-Runbook).
+
+### A real, previously-unenforced §5.7 gap: latent-signature consistency at inference time — done
+
+`tracking.registry` has recorded a real `latent_signature` per derived model since #22, but nothing in the real inference path (`training.real_inference_cycle._real_fusion_forecast`) ever checked it before a version's Group 1 checkpoints were actually loaded and combined. Confirmed live: the deployed registry's fusion recorded `latent_signature="lstmv7-cnnv6-transformerv5-gnnv5-pinnv5"` with zero code anywhere verifying the Group 1 versions currently in `production`/`staging` still matched that set. `_real_fusion_forecast` now refuses (degrades to the honest non-learned consensus, the same fallback every other real fusion gap already uses) whenever they don't.
+
+### A real registry bug found live: staging never actually beat the best candidate — done
+
+`real_orchestrator.py`/`cli.cmd_train` compared each new candidate against `versions(name)[-1]` (whichever version was registered last) instead of `registry.champion(name)` (production, else staging — what real inference actually uses). Confirmed live: lstm's staging pick was a version with `track_error_48h_nm=300.5`, worse than two older, unstaged versions (274.3 and 274.6) that had simply never been compared against each other directly. Both call sites now use `ModelRegistry.champion`; `anemoi registry-reconcile` is the real, safe (no training, no GPU) remediation for versions already mis-staged by the old comparison. `ModelRegistry.transition` also gained the staging-incumbent archiving its own docstring always promised but never did for anything but production.
+
+---
+
+Related: [References](References) · [Decision Log](Decision-Log) · [Configuration Reference](Configuration-Reference) · [Getting Started](Getting-Started) · [Retraining Triggers](Retraining-Triggers)
