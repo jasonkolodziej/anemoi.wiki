@@ -38,8 +38,8 @@ sources.assert_not_operational("era5")
 | `ndbc` | [NDBC buoy / C-MAN](https://www.ndbc.noaa.gov) | ~15 min–1 h | Operational | JSON / NetCDF | Rolling 3 yr |
 | `dropsonde` | [NOAA / AFRC](ftp://ftp.aoml.noaa.gov/hrd/pub/data/dropsonde) Live/ongoing (anonymous FTP, no registration): operationally-processed, high-res GPS dropwindsonde data from NOAA and USAF 53rd Weather Reconnaissance Squadron hurricane-season flights, organized by year/storm folder (e.g. HURR03/operproc/). | Event-driven, 1–3 h | Operational (opportunistic) | BUFR / NetCDF | Permanent |
 | `microwave` | [RSS / CIMSS](ftp://ftp.remss.com) | 1–4 h, orbit-dependent | Operational (opportunistic) | HDF5 | Rolling 2 yr + permanent crops |
-| `sst_ohc` | [NOAA / Copernicus] | ~1 day | Operational | NetCDF | Rolling 5 yr |
-| `ensemble_perturbations` | [GEFS / ECMWF EPS]`` | ~4–6 h | Operational | GRIB2 | Rolling 1 yr |
+| `sst_ohc` | NOAA / Copernicus | ~1 day | Operational | NetCDF | Rolling 5 yr |
+| `ensemble_perturbations` | GEFS / ECMWF EPS | ~4–6 h | Operational | GRIB2 | Rolling 1 yr |
 
 **Retention note.** Raw imagery retention stays rolling for cost, but storm-relative crops are retained permanently so the CNN training archive grows beyond the rolling window. This reconciles the retention policy with the multi-decade splits — v2's 1-year GOES retention contradicted its own 1980–2025 training plan.
 
