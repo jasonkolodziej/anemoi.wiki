@@ -119,12 +119,17 @@ as a sibling `products` field on the same response:
 {
   "deterministic_track": [{"lead_hours": 12, "lat": 23.35, "lon": -73.13, "wind_kt": 88.6}],
   "contributors": {"lstm": 0.2, "transformer": 0.35, "gnn": 0.25, "cnn": 0.2},
+  "per_model_tracks": {
+    "lstm": [{"lead_hours": 12, "lat": 23.41, "lon": -73.20, "wind_kt": 86.9}]
+  },
   "intensity_pdf": [{"lead_hours": 12, "p10": 74.2, "p25": 81.0, "p50": 88.6, "p75": 95.1, "p90": 102.3}],
   "landfall_probability": null,
   "notes": [],
   "degraded": false
 }
 ```
+
+`per_model_tracks` is each contributing model's own track before fusion, keyed the same as `contributors` — real, not derived after the fact (see [Inference Cycle](Inference-Cycle#a-real-deterministic_fn-and-ensemble_fn-not-just-the-synthetic-demo-ones-78-85)). Empty (`{}`) for the synthetic fallback and demo cycles.
 
 ### Flag vocabulary
 
