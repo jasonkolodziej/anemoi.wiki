@@ -329,6 +329,31 @@ FastAPI's default `/redoc` route (`fastapi.openapi.docs.get_redoc_html`) has no 
 
 ---
 
+### 36. Real diffusion ensemble collapse found and fixed via #10's own backtest — *bugfix*
+
+**Found by using the tool #10 just built, on real data, immediately.** The first real run of `anemoi spread-backtest` (against the champions #149 had just re-synced) showed the deployed diffusion model (v6) severely underdispersed at *every* lead and quantity -- real spread/skill ratio 0.10-0.19 where calibrated is ~1.0, truth outside every ensemble member in 74-89% of real validation cases, the served cone missing 100% of the cases it used its own spread for. Not the recurvature-specific failure #10 hypothesized -- a global collapse, evidence pointing at the model itself rather than a conditioning gap.
+
+**Root cause, confirmed with a real per-epoch loss curve, not guessed from the architecture alone.** `TrajectoryDenoiser.sample`'s own docstring already recorded a real 2026-09-18 finding (`val_loss ≈ 8x train_loss`) -- this investigation logged the real curve behind that number for the first time: real val loss hit its minimum at epoch 35 of a fixed 200, then rose monotonically to 2.1x that minimum by epoch 199 while train loss kept falling. A real, clean overfitting curve. Three real, pre-existing facts explain why: no dropout or weight decay anywhere in the architecture/training loop, no early stopping, and ~1000 real training samples against a 6-layer, 256-hidden-dim model -- a real recipe for exactly this.
+
+**The fix.** `train_diffusion_stage` now tracks every real epoch's val loss and stops after `patience` (default 20) epochs with no improvement, returning the real best-val-loss checkpoint rather than whichever epoch the fixed budget happened to land on (#167). `run_spread_backtest`/`anemoi spread-backtest` gained a `--diffusion-version` override (#168) -- a real, previously-missing need: `evaluate_promotion` only ever compares a candidate's `track_error_48h_nm` (the ensemble *mean*'s point accuracy) against the incumbent, with zero visibility into calibration, so a real candidate needs a way to be measured on the axis the gate can't see *before* a promotion decision.
+
+**Real retrain, real validation, real promotion -- all three, not just the code.** Retrained (`train-schedule --derived-from-champions`) and backtested both the old and new checkpoint against the exact same real validation data:
+
+| | v6 (overfit) | v7 (early-stopped) |
+|---|---|---|
+| spread/skill ratio, track, 12-120h | 0.11-0.17 | 0.44-0.94 |
+| truth outside every member | 74-87% | 14-46% |
+| served cone @120h: ensemble basis used | 52/346 cases | 346/346 cases |
+| served cone @120h: miss rate | 100% | 81% (nominal ~33%) |
+
+A real, deliberate trade-off: v7's point metric is 7% worse (295nm vs 276nm), which is why `evaluate_promotion` didn't auto-stage it -- but a collapsed-yet-accurate-on-average ensemble is worse for every real product that depends on spread (cone, intensity PDF, landfall probability) than a slightly-less-accurate, honestly-spread one. Staged manually; confirmed durably persisted via a fresh pull from R2 with no local cache.
+
+**Not fully solved -- v7 is still underdispersed at 72-120h (ratio 0.4-0.7), just not *severely*.** #10's original `extra_conditioning_dim` question is real, live follow-up now, on a healthy baseline instead of a collapsed one. Tracked as the remainder of [GitHub #166](https://github.com/jasonkolodziej/anemoi/issues/166), left open.
+
+**Enforced by** `test_real_run_diffusion.py` (a real overfitting scenario that must stop before the epoch cap; the real invariant that a longer epoch budget never returns a worse val_loss), `test_spread_backtest.py` (3 new tests for the version override: measures the given version, still enforces the real latent-signature check, raises cleanly for an unknown version).
+
+---
+
 ## Implementation → rebrand
 
 ### 14. Two product names for one platform — *naming*
