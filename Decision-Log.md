@@ -371,6 +371,18 @@ A real, deliberate trade-off: v7's point metric is 7% worse (295nm vs 276nm), wh
 
 **Enforced by** `tests/test_models.py` (consistency model boundary condition, one-step/multistep sampling), `tests/test_consistency_distillation.py` (the distillation loop, a real device-mutation regression caught by Copilot review on #170, the tradeoff harness and decision rule). Full report: `docs/backtests/2026-09-23-consistency-distill-diffusion-v7.json`.
 
+### 38. The API container never got to scale to zero -- #172 closed — *bugfix, cost*
+
+**Found while pricing the service (#171).** Cloudflare's billed-usage analytics showed the real-mode API container (`standard-1`, 4 GiB, billed per awake second) awake 49% of the time over 2026-09-21 to 23, and 14.8 h on 2026-09-22 alone, while using just 1,671 CPU-seconds in total. With zero Worker requests after 12:09, it stayed up until 12:26, not the configured `sleepAfter = '5m'`.
+
+**Root cause, confirmed with `wrangler tail`, not guessed.** The stop fired at 12:26:02, exactly 5 minutes after an alarm at 12:21:02 at which nothing else happened. `@cloudflare/containers` 0.3.7 (the latest release) keeps the idle deadline `sleepAfterMs` only in memory and resets it to now + `sleepAfter` in its constructor. Every time the runtime re-created the Durable Object that manages the container, the container got a fresh window no matter how long it had really been idle. Three plausible suspects were checked and ruled out first: the WebSocket stream (nothing opens it), background threads in the API (there are none), and SIGTERM handling (`exec uvicorn`; the container stopped within 1.8 s once asked to).
+
+**Fix (#173).** `AnemoiRealApi` overrides `renewActivityTimeout()` to persist the deadline in the Durable Object's own SQLite storage (`ctx.storage.kv`). The first, constructor-driven call restores it instead of renewing. Separately, the console's 60 s refresh (shorter than the 5-minute timer, so any open tab kept the container awake) now pauses while the tab is hidden and refreshes when it becomes visible again (`console/src/lib/poll.ts`).
+
+**Verified live after deploy.** The last request was at 12:52:45; `Activity expired` fired at 12:57:45 and the container stopped at 12:57:47. Billed usage shows it asleep from 12:58 onwards. That also gave the first real cold-start measurement: a cycle from a stopped container took 26.2 s vs. about 6 s warm, so a cold start adds about 20 s. Worth up to about $27/month, the gap between always-awake and scale-to-zero, roughly a third of the service's monthly cost.
+
+**Enforced by** `console/e2e/periodic-refresh.spec.ts` (a hidden tab makes no requests across five poll intervals and refreshes on becoming visible). The Worker override has no automated test: the behaviour depends on the Containers runtime re-creating the Durable Object, which can't be reproduced locally. It was verified against production instead, as above.
+
 ---
 
 ## Implementation → rebrand
