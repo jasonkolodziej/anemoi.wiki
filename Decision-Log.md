@@ -285,6 +285,20 @@ None of the five sources from #147 are wired into a real model input contract --
 
 ---
 
+### 33. Real ERA5T-vs-operational skew audit for RealState -- #148 closed — *enhancement*
+
+`RealState.skew_report()` was the last hardcoded stub in the monitoring surface (always `n=0`, `reasons=("... not yet built",)`). Closing it needed the two real pieces entry #32 named and deliberately deferred: a durable record of what operationally ran (a live process's in-memory `storm.cycles` doesn't survive the audit's own 5-day `AUDIT_DELAY`, let alone a Cloudflare Container cold start), and a way to swap the input source through the *existing* inference path rather than build a second, parallel one that could quietly drift out of sync with production.
+
+**The swap.** `training.real_inference_cycle.build_real_deterministic_fn` and every `training.real_inference_live.build_live_*_x` builder now take an optional `fields_fetcher` override (default `None` -- unchanged real live/operational GDAS path via `_current_fields`). The one real caller that passes something else is the new `monitoring.skew_audit` module: `real_inference_live.era5t_fields`, backed by a new `data.real_gridded.fetch_era5t_one` (reuses the already-open `open_era5`/`era5_to_gridded_fields` ERA5T read entry #32 confirmed live). This re-runs the actual deterministic stack -- CNN/Transformer/GNN/PINN's real forward passes, the real learned fusion layer when all five Group 1 models contribute -- pointed at ERA5T instead of GDAS, not an approximation of it.
+
+**The durable record.** `RealState.run_cycle` now calls `_record_skew_sample` (mirroring `_record_drift_sample`) right after a real, non-synthetic-fallback cycle completes: `monitoring.skew_audit.record_operational_cycle` persists the storm's trailing real fixes and the exact `Fix` the cycle ran against, plus the real fused output, as local JSON with a best-effort durable mirror (same `CheckpointStore` contract as the drift reference, a new `monitoring/skew_operational/{storm_id}/{label}.json` key). A new offline CLI command, `anemoi skew-audit`, is the real entry point: it lists every durably-recorded operational cycle old enough for ERA5T to have caught up with (`monitoring.skew.audit_due`) and not yet audited, replays each through `audit_one` (the swap above), and appends any resulting real `monitoring.skew.SkewSample`s to a durably-persisted corpus (`monitoring/skew_samples.json`) that `RealState.skew_report` reads and feeds to the real, unchanged `SkewMonitor`.
+
+**A real cutoff, not an infinite retry.** A cycle whose ERA5T replay keeps coming back empty (a genuinely stale/missing hour, not just "not due yet") is still marked audited once it's more than twice `AUDIT_DELAY` past its own target time -- otherwise a permanently-unreachable cycle would be re-fetched from durable storage and re-attempted forever. Confirmed by test (`test_audit_run_replays_only_due_records_and_persists_the_result`).
+
+**Enforced by** `test_skew_audit.py` (7 tests: JSON round-trips, the synthetic-fallback no-op, the local+durable persistence round-trip, and the full `audit_run` due-filtering/give-up/no-re-audit wiring), 4 new `test_api_real_state.py` tests exercising `RealState`'s own skew bookkeeping directly, and the unchanged `test_real_inference_cycle.py`/`test_real_inference_live.py` suites (23 tests) confirming the `fields_fetcher` plumbing didn't change any existing GDAS-path behaviour.
+
+---
+
 ## Implementation → rebrand
 
 ### 14. Two product names for one platform — *naming*
