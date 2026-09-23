@@ -383,6 +383,18 @@ A real, deliberate trade-off: v7's point metric is 7% worse (295nm vs 276nm), wh
 
 **Enforced by** `console/e2e/periodic-refresh.spec.ts` (a hidden tab makes no requests across five poll intervals and refreshes on becoming visible). The Worker override has no automated test: the behaviour depends on the Containers runtime re-creating the Durable Object, which can't be reproduced locally. It was verified against production instead, as above.
 
+### 39. Cycle results lived only in container memory -- #175 closed — *bugfix*
+
+**Found asking "are the API and console out of sync?"** They were, and the console wasn't at fault: it showed exactly what the API returned, and the API forgot. `RealState` kept each storm's cycle results and the drift monitor's live samples only in the container's memory. Confirmed in production: 12 cycles run on `AL172023` earlier in the day, and `GET /v1/storms/AL172023` then returned `"cycles": []`. Container restarts (every deploy, and since #38/#172 every sleep, 5 minutes after the last request) wiped it all. A second, independent cause surfaced on the way: `_refresh_live_storms` rebuilt every live storm's state from scratch on each 30-minute feed refresh, dropping cycles on the storms people actually watch, even with the container warm.
+
+**Fix (#176).** Each cycle's served `CycleResult` is saved to R2 (`api/cycles/{storm}/{label}.json`) when it runs. It stores the served shape rather than the internal `CycleOutput`, because the routers only ever serve the converted form and it's plain JSON with nothing to round-trip. A storm's `cycles` is now a `CycleHistory` that learns every stored label from one listing per process and downloads a result only when first read, so cold starts don't slow down as history grows. Live-feed refreshes carry history over. The drift window is saved and restored the same way, and never written back until the stored one has been merged in, so a failed read can't overwrite history. Copilot review caught a real cross-thread race on the label index (FastAPI serves sync handlers from a thread pool); fixed with locked copies and snapshot iteration.
+
+**Verified live across a real sleep.** A cycle ran at 17:55:16, the container stopped at 18:00:17, and after the cold start the storm listed the cycle and `GET` returned a response identical to the original.
+
+**Still open:** production has never had a drift reference fit (`monitoring/drift_reference_gdas_finetune.json` is absent from R2), so the drift page reports `n_live: 0` regardless of how many samples are saved.
+
+**Enforced by** `tests/test_api_real_state.py`: cycles surviving a simulated restart through the real routes, a failed write never failing a cycle, a live storm keeping cycles across a feed refresh, drift samples surviving a restart, and an unrestored drift window never being written back.
+
 ---
 
 ## Implementation → rebrand
