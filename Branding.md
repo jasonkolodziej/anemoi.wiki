@@ -144,6 +144,60 @@ The console (`console/`) is dark-only — no light mode to branch on. Tokens liv
 
 ---
 
+## Motion and animation
+
+Source: Branding Brief v3.0, Section 9.
+
+### Principles
+
+- Motion conveys physics. Transitions should feel like wind, pressure, and fluid dynamics rather than generic UI movement.
+- No decorative motion. Every animation should communicate state, progress, or data change.
+- Respect reduced motion. Animations must defer to `prefers-reduced-motion`.
+
+### Standard animation specs
+
+| Element | Animation | Duration | Easing |
+|---|---|---|---|
+| Storm marker pulse | Radial pulse outward with opacity decay | 2s continuous | Ease-out |
+| Track line draw | SVG stroke-dashoffset from start to end | 1.5s | Ease-in-out |
+| Ensemble cone spread | Radial gradient expand from center | 2s | Ease-out-cubic |
+| Model card status change | Border color transition + subtle glow | 0.3s | Ease |
+| Cycle progress bar | Width expansion, stage-by-stage | 0.5s per stage | Linear |
+| Data update flash | Brief brightness increase on changed value | 0.2s | Ease-out |
+| Panel collapse/expand | Height + opacity (not slide) | 0.3s | Ease-in-out |
+
+### Loading-state motion
+
+- Data fetch: a thin sweep line across the map (radar scan behavior).
+- Model inference: the relevant model glyph uses a wind-rose spin state (not a generic spinner).
+- Diffusion generation: the ensemble cone "breathes" while members are being generated.
+
+### Console implementation note
+
+The console now exposes named Hurricane icon motion modes through `spinning`:
+
+- `"spin"` for generic continuous rotation
+- `"teeter"` for oscillating directional sway
+- `"teeter-spin"` for a continuous spin with directional wobble
+- `"inference-spin"` for model-inference loading
+- `"storm-marker-pulse"` for storm position emphasis
+- `true` maps to `"inference-spin"` for backward compatibility
+
+`"inference-spin"` remains as a semantic alias for `"spin"` in loading contexts.
+
+Section 9 motions are now backed by reusable console CSS utilities in `console/src/app.css`:
+
+- Storm marker pulse: `.hurricane-motion-storm-marker-pulse`
+- Track line draw: `@keyframes cone-draw`
+- Ensemble cone spread: `.motion-ensemble-cone-spread`
+- Model card status change and glow: `.motion-model-status-change` + `.motion-model-status-glow`
+- Cycle progress stage fill: `.motion-cycle-stage-fill`
+- Data update flash: `.motion-data-update-flash`
+- Panel expand and collapse: `.motion-panel-expand` + `.motion-panel-collapse`
+- Data fetch radar sweep: `.motion-radar-sweep-line`
+
+---
+
 ## Adding a seventh model
 
 The rose has two free structural points, but they are structural by rule, not placeholders. If a genuinely new architecture joins:
