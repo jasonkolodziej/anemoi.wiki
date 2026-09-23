@@ -80,13 +80,11 @@ HPA scales pods, not nodes. On a fixed-size cluster, autoscaling a training job 
 
 ---
 
-### Consistency distillation for the diffusion budget
+### ~~Consistency distillation for the diffusion budget~~ — evaluated, not adopted (#15, [Decision Log #37](Decision-Log#37-consistency-distillation-evaluated-for-anemoi-spread----not-yet-warranted-15--evaluation))
 
-The 13-minute Anemoi-Spread stage budget is what forces [load shedding](Inference-Cycle), and shedding members is a blunt response — it trades tail resolution for punctuality with no middle setting.
+The 13-minute Anemoi-Spread stage budget is what forces [load shedding](Inference-Cycle), and shedding members is a blunt response — it trades tail resolution for punctuality with no middle setting. Consistency models (Song et al. 2023) support one-step generation by design while still allowing multistep sampling to trade compute for quality, and can be **distilled from an already-trained diffusion model** — a graded response instead of a binary drop, if it works.
 
-Consistency models (Song et al. 2023) support one-step generation by design while still allowing multistep sampling to trade compute for quality, and can be **distilled from an already-trained diffusion model**. That gives a graded response to time pressure instead of a binary drop, and it is not an up-front architectural commitment: train Anemoi-Spread as a diffusion model, distil for the operational path if and when the budget binds. SWIFT (Stock et al. 2025) is prior art for weather specifically.
-
-This should be evaluated before the load-shedding path is relied on in production.
+Prototyped (`models/consistency.py`, `training/consistency_distillation.py`, `anemoi consistency-distill`) and run for real against the production diffusion v7 champion, 637 real validation windows. The compute story is exactly what the theory promised (~100x fewer network evaluations, real wall-clock to match). The quality story is not: every tested student step count (1/2/4) came back with `track_error_48h_nm` 37-46% worse than the teacher's, a consistent point-accuracy regression even where calibration held up or improved. **Not adopted** — load shedding remains the sole real response to diffusion-stage time pressure. This is a first-pass distillation with no schedule/EMA-decay tuning, so the gap is plausibly closeable with more effort later; the tooling makes re-measuring cheap whenever that's worth revisiting.
 
 ### Elliptical cone segments
 

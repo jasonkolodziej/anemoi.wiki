@@ -352,6 +352,25 @@ A real, deliberate trade-off: v7's point metric is 7% worse (295nm vs 276nm), wh
 
 **Enforced by** `test_real_run_diffusion.py` (a real overfitting scenario that must stop before the epoch cap; the real invariant that a longer epoch budget never returns a worse val_loss), `test_spread_backtest.py` (3 new tests for the version override: measures the given version, still enforces the real latent-signature check, raises cleanly for an unknown version).
 
+### 37. Consistency distillation evaluated for Anemoi-Spread -- not yet warranted (#15) — *evaluation*
+
+**The question.** #15 asked whether distilling a consistency model (Song et al. 2023) from the trained Anemoi-Spread diffusion teacher could give the 13-minute diffusion-stage budget a graded one-step/multistep response, supplementing the existing binary load-shedding path (#8) instead of relying on it alone. Paused since it was filed, pending #22's trained model and then #166's real fix (distilling from an overfit, collapsed teacher would have measured nothing useful) -- resumed once v7 was live and healthy.
+
+**Built and run for real, not simulated.** `models/consistency.py` (`TrajectoryConsistencyModel`, an exact boundary condition `f(x, 0) = x` via a skip-connection parametrisation anchored to the teacher's own cosine schedule) and `training/consistency_distillation.py` (discrete-time consistency distillation, Song et al. Algorithm 2, with an EMA target network) shipped in #170. `anemoi consistency-distill` then ran end to end on the training VM against the real production diffusion champion (v7) and its real 637-case validation split, mirroring #10's own measurement pipeline so the numbers are directly comparable.
+
+| config | NFE | wall time | track_error_48h_nm | long-lead track ratio range |
+|---|---|---|---|---|
+| teacher (200-step ancestral) | 200 | 253.0s | 296.4nm | 0.45-0.73 |
+| student, 1-step | 1 | 2.4s | 407.4nm | 0.43-0.69 |
+| student, 2-step | 2 | 3.8s | 408.6nm | 0.41-0.69 |
+| student, 4-step | 4 | 6.2s | 433.2nm | 0.59-0.87 |
+
+**The compute story is exactly what the theory promised** (~100x fewer network evaluations, real wall-clock to match) **-- the quality story is not there yet.** Calibration is close to the teacher at most leads and even *better* for the 4-step student at several -- but every tested student configuration's `track_error_48h_nm` is 37-46% worse than the teacher's, consistently across step counts, not noise.
+
+**Decision: not warranted as a production supplement to load shedding, load shedding (#8) remains the sole real response.** The applied bar (student long-lead calibration within 70% of the teacher's own, point error within 115%) fails at every step count, on the point-accuracy axis specifically. This is the real reason it matters for the replace-vs-supplement question #15 posed: load shedding's cost (20→10 members) never biases the point forecast, only tail resolution; this first-pass distillation's cost is the opposite shape -- fast and comparably calibrated, but a systematic point-accuracy regression, the one number `evaluate_promotion` and NHC advisories weight most. A worse trade for an operational track product. Recorded as a real, evidence-based "not yet" rather than pursued further -- a single training run with no schedule/EMA-decay tuning and no refinement stage beyond the base algorithm, so the gap is plausibly closeable later, and `anemoi consistency-distill` makes re-measuring it cheap whenever that's worth revisiting.
+
+**Enforced by** `tests/test_models.py` (consistency model boundary condition, one-step/multistep sampling), `tests/test_consistency_distillation.py` (the distillation loop, a real device-mutation regression caught by Copilot review on #170, the tradeoff harness and decision rule). Full report: `docs/backtests/2026-09-23-consistency-distill-diffusion-v7.json`.
+
 ---
 
 ## Implementation → rebrand
