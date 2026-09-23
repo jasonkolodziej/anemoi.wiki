@@ -299,6 +299,20 @@ None of the five sources from #147 are wired into a real model input contract --
 
 ---
 
+### 34. Anemoi-branded `/redoc` -- #159 closed — *enhancement*
+
+FastAPI's default `/redoc` route (`fastapi.openapi.docs.get_redoc_html`) has no theming hook at all -- its own docstring says you'd only call it yourself "if you needed to override some parts." It renders the open-source `redoc` npm package via a bare `<redoc spec-url="...">` element, unstyled.
+
+**A real correction to how #159 was scoped, found before writing any code, not after.** The issue's two reference links looked like they described the same mechanism; only one does. Redocly's [customize-styles](https://redocly.com/docs/realm/branding/customize-styles) guide -- a plain `@theme/styles.css` of CSS custom properties -- is for **Redocly Realm**, a separate paid product, confirmed by fetching the page directly rather than assumed from its URL. It has zero effect on the open-source bundle FastAPI actually embeds; declaring a `styles.css` per that guide would have loaded and silently done nothing. The real mechanism, confirmed against `Redocly/redoc`'s own `src/theme.ts` source, is a nested JS object passed to `Redoc.init(specUrl, {theme}, element)`.
+
+**The fix.** `anemoi.api.docs.REDOC_THEME` is that object -- every colour traced to `anemoi.branding` (`STATUS_COLORS`/`FUNCTIONAL_COLORS`, never a `WindGod.color`; `test_theme_never_uses_a_god_color` asserts this structurally, mirroring `test_branding.py`'s own `test_structural_colors_are_never_model_colors`). `main.py` sets `redoc_url=None` on the `FastAPI(...)` constructor and replaces it with a route calling `get_custom_redoc_html`, which calls `Redoc.init` from a `<script>` instead of the declarative element (a nested theme object cannot be serialized into an HTML attribute). A real, small `static/redoc-theme.css` is still declared and served -- the issue's own literal deliverable -- covering what the JS theme object doesn't: the `<body>` background before `redoc.standalone.js` mounts (otherwise a white flash against this app's dark-only palette), and the scrollbar.
+
+**Verified live, not just via the embedded JSON.** Started the API locally, fetched `/redoc` with a real Playwright `chromium` browser (the same tool the console's own e2e suite already depends on), and screenshotted it: dark chrome throughout, cyan GET / blue POST badges, blue active-sidebar highlight matching `--color-action`, zero console errors, no unstyled flash.
+
+**Enforced by** `tests/test_api_docs.py` (7 tests: the custom route replaces the default, the theme JSON is actually embedded in the served HTML, the static CSS serves with the right content-type, the god-colour exclusion, HTTP-method-colour distinctness, and `/docs` staying untouched).
+
+---
+
 ## Implementation → rebrand
 
 ### 14. Two product names for one platform — *naming*

@@ -31,6 +31,57 @@ CORS defaults to `http://localhost:5173` (a SvelteKit dev server); override
 with `ANEMOI_API_CORS_ORIGINS`. Auth is a single header,
 `X-Anemoi-Api-Key`, checked only when `ANEMOI_API_KEY` is set.
 
+`/docs` is FastAPI's stock Swagger UI, unstyled, unchanged. `/redoc` is a
+real Anemoi-branded ReDoc (#159) — see below.
+
+---
+
+## `/redoc`: a real Anemoi theme, not a CSS file that would have done nothing
+
+`fastapi.openapi.docs.get_redoc_html` has no styling hook at all (its own
+docstring: "you would only call this function yourself if you needed to
+override some parts") — it renders the open-source `redoc` npm package
+(pinned to the same `@2` major FastAPI's own default CDN URL already uses)
+via a bare `<redoc spec-url="...">` element with no theme.
+
+**A real correction, not assumed:** #159's own two reference links looked
+like they pointed at the same mechanism, but only one does. Redocly's
+[customize-styles](https://redocly.com/docs/realm/branding/customize-styles)
+guide — a plain `@theme/styles.css` of CSS custom properties like
+`--color-primary` — is for **Redocly Realm**, a separate paid product,
+confirmed by fetching that page directly. It has no effect on the
+open-source bundle FastAPI actually embeds here; a `:root { --color-primary:
+... }` file declared per that guide would load and silently do nothing. The
+real mechanism (confirmed against `Redocly/redoc`'s own `src/theme.ts`) is a
+nested JS object passed to `Redoc.init(specUrl, {theme}, element)` — that's
+what `anemoi.api.docs.REDOC_THEME` is, and `main.py` replaces the default
+`/redoc` route (`redoc_url=None` on the `FastAPI(...)` constructor) with one
+that calls `Redoc.init` directly instead of using the declarative element,
+since a nested theme object can't be serialized into an HTML attribute.
+
+A real, small `static/redoc-theme.css` is still declared and served (the
+issue's own literal deliverable) — it covers what the JS theme object does
+not: the `<body>` background before `redoc.standalone.js` finishes loading
+and mounts (otherwise a white flash against this app's dark-only palette),
+and the scrollbar.
+
+Every colour traces to `anemoi.branding` — Branding.md's "never hard-code it
+a second time" rule applies here exactly as it does to the console.
+`test_theme_never_uses_a_god_color` (`tests/test_api_docs.py`) asserts no
+`WindGod.color` leaks into the theme; HTTP method badges instead draw from
+`STATUS_COLORS`/`FUNCTIONAL_COLORS` — GET → Clear (`#22D3EE`), POST →
+`--color-action` (`#60A5FA`), PUT → Euronotus, PATCH → Lips, DELETE →
+Landfall — the same non-god, semantic tier the console's own Model Pantheon
+status badges use. Verified live (2026-09-23) with a real Playwright
+screenshot of `/redoc`, not just the embedded JSON: dark chrome throughout,
+cyan GET / blue POST badges, blue active-sidebar highlight, no unstyled
+flash.
+
+The neutral scale (background/surface/border/text) has no `branding.py`
+equivalent yet — it lives only in the console's `app.css`/`branding.ts`
+today — so those few hex values are named constants in `api/docs.py`
+itself, each commented with the exact console token they mirror.
+
 ---
 
 ## Endpoints
