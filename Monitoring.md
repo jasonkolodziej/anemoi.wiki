@@ -1,14 +1,15 @@
 # Monitoring
 
-Scope v2.1 §4.6.3, §8.3. Implemented in `monitoring/skew.py` and `monitoring/drift.py`.
+Scope v2.1 §4.6.3, §8.3. Implemented in `monitoring/skew.py`, `monitoring/drift.py`, and `monitoring/calibration_audit.py`.
 
-Three independent signals, each answering a different question.
+Four independent signals, each answering a different question.
 
 | Signal | Question | Module |
 |---|---|---|
 | **Skew audit** | Has the operational input distribution moved away from what Stage B fitted? | `monitoring/skew` |
 | **Feature drift** | Are live features off the training manifold? | `monitoring/drift` |
 | **Validation loss** | Is the model getting worse on data we have labels for? | `monitoring/drift` |
+| **Calibration audit** | Was the cone/intensity band actually *served* to a user right, once truth became known? | `monitoring/calibration_audit` |
 
 ---
 
@@ -90,6 +91,32 @@ monitor.observe(val_loss)   # returns True when the trigger fires
 ```
 
 Loss above `baseline × 1.15` for **three consecutive checks**. A single recovery resets the count — `test_a_recovery_resets_the_consecutive_count`.
+
+---
+
+## Calibration audit
+
+Answers a narrower, more directly product-facing question than the spread/skill work in [Verification Metrics](Verification-Metrics): not "would a rebuilt cone be calibrated against raw ensemble members," but **was the cone and intensity band this system actually served to a user right, once the real truth became known?** `training.spread_backtest` (#10) needs raw per-member positions, which are sampled and then discarded once the served aggregates are computed — nothing durable keeps them. This audit instead uses what's already durably stored: the served `CycleResult` (#175) and a storm's own real subsequent fixes.
+
+```python
+from anemoi.monitoring.calibration_audit import audit_storm, calibrate_products
+
+new_samples = audit_storm(storm_id, stored_labels, fixes, checkpoint_store, local_root)
+reports = calibrate_products(load_calibration_samples(path, checkpoint_store))
+```
+
+| Parameter | Default |
+|---|---|
+| Cone nominal containment | 2/3 (the served cone is a 2/3-probability circle) |
+| Intensity band nominal containment | 80% (p10-p90 by construction) |
+| Verdict margin | ±15 points |
+| Minimum samples for a verdict | 5 |
+
+A lead becomes **due** once its own real valid time has passed — no extra publish-lag margin the way skew needs, since the truth source here is the storm's own live NHC feed, which already publishes close to real synoptic time, not days later (`audit_due`). `containment_rate` is `None` only when zero samples have resolved for that lead yet; below the 5-sample floor it's still a real numeric rate, just with `verdict: "not enough data"` rather than a noisy "too narrow"/"too wide"/"calibrated" call.
+
+**Response:** a lead-dependent regularization tune (see [Decision Log #40](Decision-Log#40-live-served-product-calibration-monitoring--closes-166-follow-up-item-4--enhancement)) if a genuine, sustained miscalibration shows up — not an automatic retrain trigger by itself.
+
+**Metrics:** `GET /v1/monitoring/calibration` (`LeadCalibrationOut[]`), rendered on the console Monitoring page as containment-by-lead against each product's nominal rate.
 
 ---
 

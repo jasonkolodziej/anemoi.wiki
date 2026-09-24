@@ -352,6 +352,18 @@ A real, deliberate trade-off: v7's point metric is 7% worse (295nm vs 276nm), wh
 
 **Enforced by** `test_real_run_diffusion.py` (a real overfitting scenario that must stop before the epoch cap; the real invariant that a longer epoch budget never returns a worse val_loss), `test_spread_backtest.py` (3 new tests for the version override: measures the given version, still enforces the real latent-signature check, raises cleanly for an unknown version).
 
+### 36b. 2026-09-23 status update on #166 regularization follow-up — *status*
+
+**Current status.** The original problem was real and is now effectively resolved at the root cause: diffusion was severely underdispersed at every lead, and the sequence of fixes proved the underlying issue was model overfit/regularization rather than a missing conditioning signal. Early stopping recovered most of the gap, but the remaining long-lead underdispersion was closed by the real regularization ablation, with dropout=0.1 emerging as the specific, effective fix.
+
+**What is still open.** The remaining gap is not the original underdispersion bug. Diffusion v8 now calibrates well at the long leads, but it shows a mild short-lead overdispersion in a subset of cells and cross-track cases (spread/skill ratio 1.2-2.3 at 12-48h). That is a real calibration-tuning question, but it is materially different from the original issue and not a blocker for the main calibration fix.
+
+**Current best live model set (staging only).** `lstm v8`, `cnn v7`, `transformer v5`, `gnn v5`, `pinn v6`, `diffusion v8`, and `fusion v8` are all at `staging`; no model is at `production` right now. The active latent signature is `lstmv8-cnnv7-transformerv5-gnnv5-pinnv6`, matching the live Group 1 set exactly.
+
+**The real follow-up options, in order.** 1) re-check `extra_conditioning_dim` now that the baseline is healthy; 2) tune the short-lead overdispersion, likely with a value between 0.05 and 0.1 or a lead-dependent regularization if product impact matters; 3) evaluate `n_augment` for more real training data; 4) add a live calibration-monitoring surface so future de-calibration is caught automatically instead of requiring another one-off Cloud Run backtest.
+
+**Decision.** This issue should stay open only for the remaining calibration-tuning question, not for the original underdispersion bug. The original root cause is no longer a live blocker on the current staging set; the remaining work is product-level tuning and monitoring, not a regression fix to the model family itself.
+
 ### 37. Consistency distillation evaluated for Anemoi-Spread -- not yet warranted (#15) — *evaluation*
 
 **The question.** #15 asked whether distilling a consistency model (Song et al. 2023) from the trained Anemoi-Spread diffusion teacher could give the 13-minute diffusion-stage budget a graded one-step/multistep response, supplementing the existing binary load-shedding path (#8) instead of relying on it alone. Paused since it was filed, pending #22's trained model and then #166's real fix (distilling from an overfit, collapsed teacher would have measured nothing useful) -- resumed once v7 was live and healthy.
@@ -394,6 +406,16 @@ A real, deliberate trade-off: v7's point metric is 7% worse (295nm vs 276nm), wh
 **Still open:** production has never had a drift reference fit (`monitoring/drift_reference_gdas_finetune.json` is absent from R2), so the drift page reports `n_live: 0` regardless of how many samples are saved.
 
 **Enforced by** `tests/test_api_real_state.py`: cycles surviving a simulated restart through the real routes, a failed write never failing a cycle, a live storm keeping cycles across a feed refresh, drift samples surviving a restart, and an unrestored drift window never being written back.
+
+### 40. Live served-product calibration monitoring — closes #166 follow-up item 4 — *enhancement*
+
+**The gap.** #36b's real follow-up list (item 4) named it directly: "add a live calibration-monitoring surface so future de-calibration is caught automatically instead of requiring another one-off Cloud Run backtest." `training.spread_backtest` (#10) already answers that question offline, but only from raw ensemble-member positions, which are sampled and then discarded once the served cone/intensity-PDF aggregates are computed -- nothing durable keeps them, and threading them through `inference.cycle.run_cycle` just for monitoring would be an invasive change to the pipeline itself.
+
+**Fix (#184).** `monitoring.calibration_audit` answers a narrower, product-facing question instead, using data that's already durably stored: was the cone and intensity band this system actually *served* right, once the real truth became known? It scores each already-persisted `CycleResult` (#175) against a storm's own real subsequent fixes -- the same live NHC feed poll `RealState._refresh_live_storms` already runs every 30 minutes, so no new slow data source or offline-replay machinery (`skew_audit`'s ERA5T-lag design) is needed. `GET /v1/monitoring/calibration` exposes per-(lead, product) containment rate, and the console's Monitoring page renders it as a real line chart against each product's own nominal rate (cone ~67%, intensity 80%), with an honest empty state until real cycles have actually been audited.
+
+**Decision.** This closes follow-up item 4 from #36b. The remaining short-lead overdispersion (item 2) and `extra_conditioning_dim`/`n_augment` questions (items 1, 3) are unaffected and stay open on #166 -- this surface exists so *future* de-calibration (including a regression in the current fix) is caught from real production traffic rather than requiring another manual backtest.
+
+**Enforced by** `tests/test_calibration_audit.py` (16 tests: due logic, hit/miss scoring, persistence, idempotency, aggregation verdicts), `tests/test_api_real_state.py` (a full simulated-restart integration test), `tests/test_api_smoke.py`, and `console/e2e/console-visuals.spec.ts`.
 
 ---
 
