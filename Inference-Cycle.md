@@ -156,6 +156,20 @@ output.payload()
 
 This wasn't always true: a real bug, found via the deployed console (a user set `members=10` and still saw `ensemble_size: 20` in the response), shipped for a while where only a caller-side `lambda det, n: ensemble_fn(det, min(user_requested, n))` wrapper ever saw the user's request — which meant it only ever took effect on the happy path. The moment `ensemble_fn` raised and `run_cycle`'s own internal `climatological_ensemble(deterministic, n_members=requested_members, ...)` fallback took over (the common case in practice today, see #100/PINN's live-ensemble gap below), that fallback used `plan.requested_ensemble_members` directly, silently discarding whatever the caller had actually asked for. There was no flag for this — from `run_cycle`'s own point of view, respecting the scheduler's number *is* the correct, non-degraded behavior, so nothing about it looked like a failure. Fixed by moving the clamp into `run_cycle` itself, applied identically on both paths.
 
+**The other direction is refused, not capped (#187).** Because this is a `min`, a request *larger* than the scheduler's own number can never be honoured — and for a long time it was accepted and then quietly reduced. `RunCycleRequest.members` advertised `le=100`, so the console offered up to 100, and a cycle run with `members=30` came back as a normal 20-member cycle with nothing anywhere recording that the request had been changed. Confirmed in production on EP172026 (2026-09-29): form `members: 30`, cycle status `ensemble: 20 members`, empty `flags`.
+
+The fix is a bound, not a flag. Flagging it was the obvious move and is wrong here: `build_products(degraded=bool(flags))` means *any* flag marks the whole cycle degraded, and a full 20-member ensemble is not a degraded cycle merely because somebody asked for 30. So `members` is now bounded by `DEFAULT_ENSEMBLE_MEMBERS` at the schema, and an over-large request gets a `422` instead of a silent substitution. Load shedding keeps its flag, because that one *is* real degradation.
+
+### Reproducibility: the served sampler is seeded (#188)
+
+Re-running one cycle label returns the same forecast. That sounds like it should never have needed saying, but the served path drew from torch's global RNG: `real_inference_ensemble` called `model.sample(z_t, n_members=n_members)` with no `generator`, so every call was a fresh draw. Every *other* caller already passed one — `spread_backtest`, `real_run_diffusion` — and `run_cycle`'s own climatological fallback is seeded too (`ensemble_seed=0`), which left the real production path as the only non-reproducible one.
+
+Observed in production on EP172026, cycle `20260929_00Z`, four runs inside ~70 seconds: RI fractions of 20%, 30%, 35%, 25% — straddling the 30% alert threshold, so the banner flipped between "no rapid intensification signal" and "rapid intensification flagged" while nothing about the storm or its inputs had changed.
+
+The seed is **derived, not configured**: `cycle_sample_seed(storm_id, target_time)`, a SHA-256 of the cycle's own identity. `hashlib` rather than the builtin `hash()` specifically because Python salts string hashing per process — `hash()` would be stable inside one container and differ across restarts and replicas, which is precisely the reproducibility this exists to provide. There is no operational knob here to get wrong, and two different cycles still get independent noise.
+
+Worth keeping separate in your head: this makes the served product *reproducible*, it does not make it *precise*. An RI fraction over 20 members is still a Monte Carlo estimate — at a true probability near 27% the binomial standard error is ≈10 percentage points, and 20 members quantises the fraction to multiples of 5%, coarser than the 30% decision boundary it is compared against. Whether a hard binary flag is the right product on an estimate that noisy is a live question, tracked separately from the determinism fix.
+
 Guardrails run before any model:
 
 - the initial fix must not be `FINAL` quality

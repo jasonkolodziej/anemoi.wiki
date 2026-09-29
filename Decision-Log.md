@@ -417,6 +417,22 @@ A real, deliberate trade-off: v7's point metric is 7% worse (295nm vs 276nm), wh
 
 **Enforced by** `tests/test_calibration_audit.py` (16 tests: due logic, hit/miss scoring, persistence, idempotency, aggregation verdicts), `tests/test_api_real_state.py` (a full simulated-restart integration test), `tests/test_api_smoke.py`, and `console/e2e/console-visuals.spec.ts`.
 
+### 41. Four defects found by actually using the deployed console — *bugfix*
+
+Reported together after real use of the live site, not from tests. Each had shipped as part of something that was itself correct, which is why none of them surfaced earlier.
+
+**The served diffusion sampler was never seeded (#188).** `real_inference_ensemble` called `model.sample(z_t, n_members=n_members)` with no `generator`, so it drew from torch's global RNG and every re-run of one cycle was a fresh draw. `spread_backtest` and `real_run_diffusion` both already passed a generator, and `run_cycle`'s climatological fallback is seeded (`ensemble_seed=0`) — production serving was the only non-reproducible path. Real consequence on EP172026, cycle `20260929_00Z`: four runs in ~70 seconds returned RI fractions of 20 / 30 / 35 / 25 %, straddling the 30 % alert threshold, so the flag flipped while nothing about the storm had changed. Now seeded from `cycle_sample_seed(storm_id, target_time)` — SHA-256, not the builtin `hash()`, which Python salts per process and would therefore be stable inside one container and different across restarts and replicas. The underlying estimator noise (±10 points at 20 members, against a threshold at 30 %) is a real but separate question, deliberately not conflated with this fix.
+
+**A `members` request above 20 was accepted and silently reduced (#187).** `run_cycle` only ever applies a caller's request as a cap (`min(plan.requested_ensemble_members, requested)`, entry 8's own design), but `RunCycleRequest` advertised `le=100` and the console offered it — so `members: 30` produced a normal 20-member cycle, with the form still reading 30 beside `ensemble: 20 members`. Fixed with a bound, not a flag: `build_products(degraded=bool(flags))` means any flag marks the entire cycle degraded, and a full ensemble is not degraded because somebody asked for more than exists. Load shedding keeps its flag, since that one genuinely is degradation.
+
+**The 60 s poll pulled the view back to the newest cycle (#186).** `load()` always re-fetched `[...cycles].sort().at(-1)`, so selecting an older cycle from **Past cycles** was undone within a minute — usually landing on a climatology-fallback cycle nobody had asked to see. Only visible once #175/#176 made cycle history durable enough to be worth clicking and #178/#179 started generating new labels on their own. A `viewedLabel` now pins what the user is actually looking at; `null` still means "follow the newest", which is the right default on first open.
+
+**The waiter fired on every background poll, with no backdrop (#185).** `load()` set the global waiter unconditionally, so a refresh nobody asked for threw a full-screen, click-blocking `Please wait...` over the page once a minute — and with no background of its own it rendered as text floating over a fully-lit map, reading as a glitch rather than a loading state. Background refreshes are now silent, and the overlay that does show sits on a translucent dim above the mobile header's stacking context.
+
+**Why these four are one entry.** They share a cause worth naming: each addition was correct in isolation and wrong in combination. Polling (#173) was right. Durable history (#176) was right. Automatic cycles (#179) were right. A loading indicator was right. Nobody re-examined what the page does when all four are true at once and a person is sitting in front of it — which is only observable by using the thing, not by testing the parts.
+
+**Enforced by** `tests/test_real_inference_ensemble.py` (re-running one cycle returns identical members, with the global RNG deliberately perturbed between the two calls, plus seed stability/cycle-specificity), `tests/test_api_smoke.py` (over-large `members` refused, exact sizes honoured), `console/e2e/periodic-refresh.spec.ts` (a background poll neither raises the waiter nor moves the selected cycle).
+
 ---
 
 ## Implementation → rebrand

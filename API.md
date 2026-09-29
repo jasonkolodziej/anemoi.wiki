@@ -126,6 +126,7 @@ All paths are prefixed `/v1`.
 | GET | `/monitoring/drift` | Feature drift for all seven tracked models in one call |
 | GET | `/monitoring/drift/{model}` | Scoped to one model |
 | GET | `/monitoring/skew?lead_hours=48` | The ERA5T-vs-operational paired audit (§4.6.3) |
+| GET | `/monitoring/calibration` | Served cone/intensity-band containment per (lead, product) — was what we actually served right, once truth arrived ([Monitoring](Monitoring#calibration-audit)) |
 
 ### Retraining
 
@@ -160,6 +161,15 @@ the same shape documented on [Inference Cycle](Inference-Cycle#dissemination-pay
   "flags": []
 }
 ```
+
+### Running a cycle
+
+`POST /storms/{id}/cycles` takes a `RunCycleRequest`. Two fields are worth stating explicitly:
+
+- **`members`** is bounded by the real full ensemble the scheduler runs, `DEFAULT_ENSEMBLE_MEMBERS` (20) — **not** an arbitrary API limit. `run_cycle` only ever applies a request as a *cap* (`min(plan.requested_ensemble_members, requested_members)`), so it can lower the count and never raise it. The field used to advertise `le=100` and then silently substitute 20, which the console showed as `members: 30` in the form beside `ensemble: 20 members` in the cycle status (#187). A larger value is now refused with `422` rather than quietly changed. Under load shedding the served count can still be *lower* than what was asked for; that case is real degradation and is flagged on the cycle itself (`load_shed:members=N`).
+- **`coastline_lat`/`coastline_lon`** are optional and jointly required — `landfall_probability` stays `null` unless both are given, since `postprocess.landfall_probability` needs a reference point to measure closest approach against.
+
+Re-running the same cycle label returns the same forecast: the served diffusion sampler is seeded from the cycle's own identity (#188, see [Inference Cycle](Inference-Cycle#reproducibility-the-served-sampler-is-seeded-188)).
 
 ### Extended products
 
