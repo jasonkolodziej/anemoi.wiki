@@ -451,6 +451,20 @@ Reported together after real use of the live site, not from tests. Each had ship
 
 **Enforced by** `tests/test_postprocess.py` (Wilson bounds bracket the estimate and stay in [0,1] across every k for n in 5..200, and narrow as n grows; the uncertain band resolves correctly), `tests/test_calibration_audit.py` (a pre-#188 stored cycle still parses), `tests/test_api_smoke.py` (the payload contract, and the point estimate inside its own interval), `tests/test_cycle.py` (member assertions bound to the scheduler constants rather than literals), and `console/e2e/ri-banner.spec.ts` (all three states plus the legacy-null fallback).
 
+### 43. #166 re-measured at 50 members — original defect closed, residual split in two — *evaluation*
+
+**Re-run deliberately at 50, not 20.** Entry 42 quantified a finite-member bias in exactly the estimators #166 is judged by, so re-measuring at the old ensemble size would have answered the residual question through the bias. `spread-backtest --diffusion-version 8 --members 50`, 637 validation windows, Cloud Run execution `anemoi-train-schedule-4f2bs` (2026-09-29).
+
+**The original defect is resolved.** Long-lead spread/skill went 0.11–0.17 (v6, collapsed) → 0.44–0.94 (v7, early-stopped) → **0.86–1.04** (v8 @ 50). Every long lead reads `calibrated`; the backtest's own verdict on #10's founding question is `extra_conditioning_dim: not_warranted`; and the cone drew on the ensemble basis for 346/346 cases, so the underdispersion guard never tripped.
+
+**The residual is real and narrower than entry 36b recorded.** 36b described "mild short-lead overdispersion in a subset of cells and cross-track cases (1.2–2.3 at 12–48h)". At 50 members it is specifically **cross-track at 12–36h** (1.54 / 1.70 / 1.43), with along-track and wind calibrated at those same leads; the recurving subset is worse (2.14 at 12h). I had suggested the 20-member bias might explain part of it -- it does not: that bias is ~0.025 on the ratio against a 0.5–0.7 effect. A genuine model property, not a measurement artifact.
+
+**A separate defect fell out of the same run, now #192.** The served 120h cone misses 44% against a ~33% nominal *while both per-axis ratios read calibrated*. Simulating `build_cone`'s own estimator against the measured parameters decomposes it: ~1.7 points from finite members, ~0.7 from anisotropy, ~5.5 from mild per-axis underdispersion that passes the 0.8–1.25 band, ~3.5 unexplained.
+
+**Worth recording that the obvious explanation was wrong.** The first reading was shape mismatch -- a circular cone fitted to an anisotropic ensemble. Measuring it put anisotropy at 0.7 points of the 11. An elliptical cone would not have fixed this, and building one on the strength of the hypothesis would have been wasted work. The real lesson is narrower and more useful: a per-axis verdict of "calibrated" does not imply the 2-D product built from it is calibrated, and ratios of 0.91/0.95 -- comfortably inside the band -- already cost ~5.5 points of containment.
+
+**Scope call.** #166 keeps only the short-lead cross-track overdispersion. The per-axis-vs-2-D calibration gap is #192.
+
 ---
 
 ## Implementation → rebrand
