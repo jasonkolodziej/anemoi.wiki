@@ -433,6 +433,24 @@ Reported together after real use of the live site, not from tests. Each had ship
 
 **Enforced by** `tests/test_real_inference_ensemble.py` (re-running one cycle returns identical members, with the global RNG deliberately perturbed between the two calls, plus seed stability/cycle-specificity), `tests/test_api_smoke.py` (over-large `members` refused, exact sizes honoured), `console/e2e/periodic-refresh.spec.ts` (a background poll neither raises the waiter nor moves the selected cycle).
 
+### 42. Ensemble size raised to 50, and the RI flag made three-state (#188) — *enhancement*
+
+**Found by following the reproducibility fix to its actual root.** Entry 41 seeded the served sampler so re-running a cycle reproduces it. That removed the symptom the user reported, but not the cause underneath it: `ri_probability` is a fraction of a finite ensemble compared against a hard 0.3 threshold, so consecutive real cycles six hours apart would keep flipping for the same reason re-runs had.
+
+**The scope was wider than RI.** Every §6.1 product is a quantile or fraction over the same draws — cone radius is the 67th percentile of member distance, the intensity band is p10/p90, landfall and RI are member fractions. At 20 members, with zero model error, a true 62 nm cone radius reads 48–76 nm and a true 109 kt p90 reads 99–116 kt, which crosses a Saffir-Simpson boundary. And the smallest probability representable at all is 1/n, so a reported `0%` landfall meant "below our resolution", indistinguishable in the payload from "will not happen". Nobody had complained about those two because neither has a threshold making the noise visible.
+
+**It was also quietly biasing #184.** A perfectly calibrated ensemble — truth drawn from exactly the member distribution — measures 62.1% containment at n=20 against a 67% nominal, because the cone is centred on the ensemble mean (off by ~σ/√n) and its radius is a 20-sample percentile. That −4.9 point error is a third of `_VERDICT_MARGIN` and leans "too narrow", the direction #166 has been chasing. It does not retract #166, whose finding was far larger, but the residual tuning question sits where a 5-point structural bias matters.
+
+**Measured before changing anything.** `TrajectoryDenoiser.sample` carries members as a batch dimension, so cost is sublinear: 20 → 50 members is 0.06 s → 0.09 s at production architecture, and under 2 s even at 16× the model size, against a 13-minute budget. The budget is spent on Group 1 forward passes and input fetches. `DEFAULT_ENSEMBLE_MEMBERS` 20 → 50, `REDUCED_ENSEMBLE_MEMBERS` 10 → 25 to preserve #8's 2:1 shed ratio.
+
+**A corollary nobody asked for but which follows.** Load shedding's member reduction buys almost no wall time — roughly 0.02 s at production size. Recorded, deliberately not acted on here.
+
+**Three states, because two cannot be honest.** More members narrows the estimate; it does not make a point estimate honest about itself. `ForecastProducts` carries a 95% Wilson interval and `ri_uncertain`, and the banner renders flagged / undetermined / no signal. Wilson over the normal approximation because the latter is worst exactly here — small n, proportions near 0 or 1, where it returns bounds outside [0, 1].
+
+**The compatibility trap.** `CyclePayload` is a *persisted* shape, not just a response one (#175). Adding required fields would have broken every cycle already in R2 — including the ones `calibration_audit` reads back to score calibration. They are optional; `None` means "predates the interval", which is true.
+
+**Enforced by** `tests/test_postprocess.py` (Wilson bounds bracket the estimate and stay in [0,1] across every k for n in 5..200, and narrow as n grows; the uncertain band resolves correctly), `tests/test_calibration_audit.py` (a pre-#188 stored cycle still parses), `tests/test_api_smoke.py` (the payload contract, and the point estimate inside its own interval), `tests/test_cycle.py` (member assertions bound to the scheduler constants rather than literals), and `console/e2e/ri-banner.spec.ts` (all three states plus the legacy-null fallback).
+
 ---
 
 ## Implementation → rebrand

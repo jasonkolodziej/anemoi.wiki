@@ -83,7 +83,7 @@ Every timing test is written against a configured oracle rather than a mocked cl
 | Preprocessing (regrid, storm-relative, features) | 15 min | 25 min |
 | Deterministic inference (LSTM ∥ Transformer ∥ GNN ∥ CNN, then PINN) | 10 min | 18 min |
 | Fusion → **Anemoi-Core out** | 2 min | 4 min |
-| Anemoi-Spread diffusion (20 members; 50 relaxed) | 13 min | 25 min |
+| Anemoi-Spread diffusion (50 members) | 13 min | 25 min |
 | Post-processing (cone, PDFs, RI flag) → **Anemoi-Spread out** | 5 min | 10 min |
 | **Total** | **55 min** | **102 min** |
 
@@ -168,7 +168,33 @@ Observed in production on EP172026, cycle `20260929_00Z`, four runs inside ~70 s
 
 The seed is **derived, not configured**: `cycle_sample_seed(storm_id, target_time)`, a SHA-256 of the cycle's own identity. `hashlib` rather than the builtin `hash()` specifically because Python salts string hashing per process — `hash()` would be stable inside one container and differ across restarts and replicas, which is precisely the reproducibility this exists to provide. There is no operational knob here to get wrong, and two different cycles still get independent noise.
 
-Worth keeping separate in your head: this makes the served product *reproducible*, it does not make it *precise*. An RI fraction over 20 members is still a Monte Carlo estimate — at a true probability near 27% the binomial standard error is ≈10 percentage points, and 20 members quantises the fraction to multiples of 5%, coarser than the 30% decision boundary it is compared against. Whether a hard binary flag is the right product on an estimate that noisy is a live question, tracked separately from the determinism fix.
+Worth keeping separate in your head: this makes the served product *reproducible*, it does not make it *precise*. That second half is addressed below.
+
+### Ensemble size sets the precision of every §6.1 product (#188)
+
+The RI flag was only the most *visible* symptom, because it is the one with a hard threshold. Every product in the suite is a quantile or a fraction estimated from the same draws: the cone radius is `np.percentile(distances, 67)`, the intensity band is p10/p90, landfall and RI are member fractions. The member count therefore sets the precision of all four at once, and the smallest probability expressible at all is `1/n`.
+
+At 20 members, with no model error and no input change whatsoever, the served numbers moved this much across repeated draws (90% range):
+
+| n | cone radius (true 62 nm) | intensity p90 (true 109 kt) | RI fraction (true 27%) |
+|---|---|---|---|
+| 20 | 48–76 nm | 99–116 kt | 10–45 % |
+| 50 | 53–71 nm | 103–114 kt | 18–38 % |
+| 100 | 55–68 nm | 105–113 kt | 20–34 % |
+
+Two consequences worth naming. A true p90 of 109 kt is Cat 3 (96–112), but the *served* value at n=20 ranged 99–116 kt — so the category badge `IntensityPDFChart` draws could flip between consecutive cycles with nothing real having changed. And a 20-member ensemble cannot express any probability below 5%, so a reported `0%` landfall probability meant "below our resolution", not "will not happen", with nothing in the payload distinguishing the two.
+
+**It also biased the calibration audit.** A *perfectly* calibrated ensemble — truth drawn from exactly the distribution the members come from — measures only 62.1% containment at n=20 against the 67% nominal, because `cone_radius_from_spread` centres the cone on the ensemble mean (itself off by ~σ/√n) and takes a 20-sample percentile. That −4.9 point error is a third of `calibration_audit._VERDICT_MARGIN`, and it leans "too narrow", the same direction #166 has been chasing. At 50 it falls to −2.3.
+
+`DEFAULT_ENSEMBLE_MEMBERS` is therefore **50**, and `REDUCED_ENSEMBLE_MEMBERS` 25 (preserving the 2:1 shed ratio #8 chose). This is affordable because `TrajectoryDenoiser.sample` carries members as a *batch dimension* — one forward pass per denoising step regardless of count. Measured at the production architecture, 20 → 50 members costs 0.06 s → 0.09 s; even at 16× the model size it stays under 2 s against the 13-minute budget. The budget is spent on Group 1 forward passes and input fetches, not on ensemble size.
+
+A corollary worth flagging: this means load shedding's member reduction buys far less wall time than its design assumed. Recorded in #188, not changed here.
+
+### The flag is three-state, because two states cannot be honest (#188)
+
+More members narrows the estimate; it does not make a point estimate honest about its own uncertainty. `ForecastProducts` now carries a 95% Wilson interval (`ri_probability_lo`/`_hi`) and `ri_uncertain`, true when that interval spans the alert threshold. `RIFlagBanner` renders three states accordingly: **flagged**, **undetermined**, and **no signal**. Wilson rather than the normal approximation because the latter is worst exactly where this is used — small `n`, proportions near 0 or 1 — where it returns bounds outside [0, 1].
+
+These three fields are optional on `CyclePayload`. That shape is *persisted*, not just served (#175), so every cycle written before this is still in R2 without them — including the ones `calibration_audit` reads back. `None` means "this cycle predates the interval", which is true; the alternative was failing to parse the system's own history.
 
 Guardrails run before any model:
 

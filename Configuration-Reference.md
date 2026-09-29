@@ -63,7 +63,7 @@ budgets:
     fusion:        {target: 2,  max: 4}
     diffusion:     {target: 13, max: 25}
     postprocess:   {target: 5,  max: 10}
-  reduced:                      # ~10 members instead of 20–50
+  reduced:                      # ~25 members instead of 50
     assembly:      {target: 8,  max: 14}
     preprocess:    {target: 12, max: 18}
     deterministic: {target: 10, max: 16}
@@ -72,7 +72,7 @@ budgets:
     postprocess:   {target: 4,  max: 8}
 
 ensemble:
-  members: 20
+  members: 50
   min_members_for_ensemble_cone: 10
   underdispersion_fraction: 0.5
 
