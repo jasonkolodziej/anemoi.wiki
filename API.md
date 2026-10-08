@@ -111,6 +111,17 @@ All paths are prefixed `/v1`.
 | POST | `/storms/{id}/cycles` | Runs one forecast cycle — the only mutating route in v1 |
 | GET | `/storms/{id}/cycles/{cycle}` | Retrieves a previously run cycle; `404` if it hasn't been run |
 
+**Served from a cache in production.** On the deployed `anemoi-api-real` Worker, these three `GET`s are answered from a KV read cache without waking the container ([Decision Log #44](Decision-Log#44-every-console-view-woke-the-api-container----storm-reads-now-served-from-kv-206--bugfix-performance)). Every successful cycle run (scheduled or `POST`) writes to it. The storm list and a storm's detail can be up to 30 minutes old before a background refresh; a stored cycle result never changes. Each response says how it was served:
+
+| `X-Anemoi-Cache` | Meaning |
+|---|---|
+| `hit` | From KV, fresh |
+| `stale` | From KV, older than 30 min; refreshed in the background |
+| `miss` | Not cached yet; answered by the container, then cached |
+| `bypass` | The request sent `Cache-Control: no-cache` |
+
+Send `Cache-Control: no-cache` when a read must reflect a write you just made: KV reads can lag a write by up to a minute. A `404` is never cached. `/v1/internal/*` (operator routes the cron calls, e.g. `POST /v1/internal/calibration-audit`) is not part of the public API and returns `404` from outside.
+
 ### Registry
 
 | Method | Path | What it does |

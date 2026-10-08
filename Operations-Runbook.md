@@ -46,6 +46,19 @@ uv run anemoi schedule 2026-08-06
 uv run anemoi schedule 2026-08-06 --worst-case
 ```
 
+### Automatic cycles in production
+
+The deployed `anemoi-api-real` Worker's cron (`30 1,7,13,19 * * *`, UTC) fires at **t+1:30** after each synoptic time -- 10 minutes past the derived vitals timeout, so vitals have landed or the honest `vitals_estimated` fallback applies. Each firing starts one instance of the **`anemoi-cycle` Workflow** ([Decision Log #46](Decision-Log#46-the-cron-became-a-durable-workflow-208--reliability)):
+
+1. **find due storms** -- active storms whose last cycle isn't this one yet;
+2. **run cycle {storm}** -- one step per storm, retried twice on a 5xx or an unreachable container; a 4xx is recorded as `refused`;
+3. **refresh read cache** -- the KV snapshot the console reads;
+4. **calibration audit** -- see [Monitoring](Monitoring#calibration-audit).
+
+So between t+0:00 and t+1:30 the newest forecast on a storm is still the previous cycle's.
+
+**Where to look:** Cloudflare dashboard → **Workers & Pages → Workflows → anemoi-cycle** (its own sidebar entry, not a tab on the Worker). Instances are named `cycle-<label>`, e.g. `cycle-20261008_06Z`; each shows per-step outcomes and retries, and its output lists every storm as `ran`, `refused`, `already run` or `failed`. Or: `wrangler workflows instances list anemoi-cycle`. Step logs appear in `wrangler tail` as `cycle workflow <label>: ...`.
+
 ---
 
 ## The GCP training instance
@@ -111,6 +124,14 @@ The orchestrator falls back to sequential mode automatically and alerts. Expect 
 - Under 12 h: cycles run on `t−12` with `nwp_stale=12h`. Degraded but functional.
 - Over 12 h: cycles abandon. Fall to LSTM + climatology mode with an explicit staleness flag.
 - ERA5-based skew-audit jobs are unaffected by NOMADS but should be paused if **CDS** is the outage instead.
+
+### A scheduled cycle didn't appear
+
+1. Find the instance `cycle-<label>` (above). No instance at all means the cron didn't fire or the Worker isn't deployed with the `anemoi-cycle` Workflow binding -- check the Deploy run.
+2. A storm marked `refused` was rejected by the API (`4xx`, message in the output) and won't be retried; `failed` exhausted its retries -- `wrangler tail` and the step's attempts show why.
+3. A cycle can always be run by hand from the console's storm page (**Run cycle**); it writes the read cache like a scheduled one.
+
+**Console shows something older than the API has:** the read cache (KV) serves a storm for up to 30 minutes before refreshing, and every cycle run refreshes it. To check what the API itself returns, request it with `Cache-Control: no-cache` (`X-Anemoi-Cache: bypass` confirms the cache was skipped).
 
 ### The skew audit is alerting
 

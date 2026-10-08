@@ -101,9 +101,14 @@ Answers a narrower, more directly product-facing question than the spread/skill 
 ```python
 from anemoi.monitoring.calibration_audit import audit_storm, calibrate_products
 
-new_samples = audit_storm(storm_id, stored_labels, fixes, checkpoint_store, local_root)
+new_samples = audit_storm(
+    storm_id, stored_labels, fixes, checkpoint_store, local_root,
+    lead_hours=(12, 24, 36, 48, 72, 96, 120),  # skip downloads with nothing to audit
+)
 reports = calibrate_products(load_calibration_samples(path, checkpoint_store))
 ```
+
+**When it runs.** Once per synoptic cycle, as the last step of the `anemoi-cycle` Workflow (see [Operations Runbook](Operations-Runbook#automatic-cycles-in-production)), through `POST /v1/internal/calibration-audit` → `RealState.run_calibration_audit()`. Until #206 it ran inside `_refresh_live_storms`, i.e. inside whichever console request found the live feed stale, downloading every stored cycle of every live storm from R2 while that request waited ([Decision Log #44](Decision-Log#44-every-console-view-woke-the-api-container----storm-reads-now-served-from-kv-206--bugfix-performance)). With `lead_hours` given, a stored cycle whose leads are all not yet due, or all already audited, is skipped from its label alone, without a download.
 
 | Parameter | Default |
 |---|---|

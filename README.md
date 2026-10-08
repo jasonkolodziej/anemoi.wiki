@@ -8,32 +8,17 @@ These files are the source for the GitHub wiki of the `anemoi` repository. They 
 
 ## Publishing
 
-A GitHub wiki is a separate git repository at `<repo>.wiki.git`. It must be initialised once through the web UI before it can be cloned.
+**This folder is the source of truth.** It lives at `wiki/` in the main `anemoi` repository, and `.github/workflows/wiki.yml` publishes it to the GitHub wiki (`anemoi.wiki.git`) on every push to `main` that changes it. Edit the wiki through a pull request like any other change, so docs land in the same PR as the code they describe.
 
-```bash
-# 1. In the GitHub UI: repo → Wiki → "Create the first page" → Save.
-#    This initialises the wiki repo. The placeholder page is overwritten below.
-
-# 2. Clone and populate.
-git clone https://github.com/<owner>/anemoi.wiki.git
-cd anemoi.wiki
-
-cp /path/to/these/files/*.md .
-
-git add .
-git commit -m "Document Scope v2.1 and the reference implementation"
-git push origin master     # note: wiki repos often default to 'master', not 'main'
-```
-
-Verify `_Sidebar.md` renders on the right and `_Footer.md` at the bottom. If not, confirm the filenames kept their leading underscores.
-
----
+- **Don't edit in the GitHub wiki UI.** The next publish would overwrite the edit, so the workflow refuses instead: if the wiki has changed since the commit it last published (recorded as a `Source-Commit:` trailer on each wiki commit), it fails and names the files. Copy the edit into `wiki/` in a PR, then re-run it.
+- **Manual publish:** Actions → *Publish wiki* → *Run workflow*.
+- **The console's `/docs` pages** are built from this folder too (`console/scripts/sync-wiki.mjs`), and a change here counts as a console change for the Deploy workflow, so they update on the same merge.
 
 ## Conventions used here
 
 **Filenames map to page titles.** `Train-Serve-Consistency.md` becomes the page *Train Serve Consistency* at `/wiki/Train-Serve-Consistency`. Dashes become spaces in the title.
 
-**Links are plain relative markdown**, `[Inference Cycle](Inference-Cycle)`, rather than the `[[Page]]` gollum syntax. Both work in GitHub wikis, but plain markdown also renders correctly on any other markdown viewer and in local previews — worth having while these files live in a normal repo before publishing.
+**Links are plain relative markdown**, `[Inference Cycle](Inference-Cycle)`, rather than the `[[Page]]` gollum syntax. Both work in GitHub wikis, but plain markdown also renders correctly on any other markdown viewer and in local previews, including the console's `/docs`.
 
 **Flat structure, no subdirectories.** GitHub's wiki UI does not present a folder hierarchy; navigation comes from `_Sidebar.md`.
 
@@ -51,7 +36,7 @@ Verify `_Sidebar.md` renders on the right and `_Footer.md` at the bottom. If not
 
 ## Page inventory
 
-26 files: 23 content pages, 2 special pages, this README.
+29 files: 26 content pages, 2 special pages, this README.
 
 | Page | Covers |
 |---|---|
@@ -72,7 +57,9 @@ Verify `_Sidebar.md` renders on the right and `_Footer.md` at the bottom. If not
 | `Monitoring` | §4.6.3, §8.3 — skew audit and drift |
 | `Verification-Metrics` | §7.3, Appendix B — scoring and targets |
 | `Storage-and-Versioning` | §9 — hierarchy, tiers, retention |
-| `Codebase-Map` | Module layout, key types, exceptions |
+| `Codebase-Map` | Module layout (src/, docker/api, console, CI), key types, exceptions |
+| `API` | Anemoi-API: endpoints, payload, read cache, errors |
+| `Branding` | Wind-god names, colours, typography |
 | `Configuration-Reference` | The three YAML files |
 | `Testing` | Suite map, conventions, fixtures |
 | `References` | Verified scholarly citations for algorithms, thresholds and baselines |

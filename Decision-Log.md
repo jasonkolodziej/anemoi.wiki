@@ -465,6 +465,47 @@ Reported together after real use of the live site, not from tests. Each had ship
 
 **Scope call.** #166 keeps only the short-lead cross-track overdispersion. The per-axis-vs-2-D calibration gap is #192.
 
+### 44. Every console view woke the API container -- storm reads now served from KV (#206) — *bugfix, performance*
+
+**Reported from real use:** an absurd wait before the console showed current storms and which ones had cycles. Traced through the code, since the deployed site couldn't be timed from the investigating environment: every page view and every 60 s poll went console Worker → `anemoi-api-real` Worker → container, with no caching anywhere. The container sleeps 5 minutes after its last request (#38/#172), so most visits paid for, in one request:
+
+1. a container cold start (~20 s measured in #38), with `RealState` (including a full HURDAT2 parse) built inside the first request;
+2. a serial NHC fetch -- `CurrentStorms.json`, then one TC-Vitals bulletin per active storm, each with its own 10 s timeout -- repeated by every concurrent request that arrived while the first was in flight;
+3. inside that same request, the calibration audit (#40/#184): `_refresh_live_storms` called `_audit_calibration_due`, which downloaded **every stored cycle of every live storm** from R2, one at a time, every 30 minutes. That cost grew with each cycle a storm accumulated.
+
+**Fix.**
+- **KV read cache in the Worker** (`docker/api/src/readCache.ts`, binding `READ_CACHE`). `GET /v1/storms`, `/v1/storms/{id}` and `/v1/storms/{id}/cycles/{label}` are answered from KV without waking the container. Storm list and storm entries are served for up to 30 minutes and then refreshed in the background (stale-while-revalidate); they expire after 7 h so a dead cron makes data disappear instead of look current. Cycle results don't change once run and are kept 90 days. A miss falls through to the container and fills the entry; a 404 is never cached. Every successful cycle run, cron or manual, writes the result and refreshes that storm's entries. Responses carry `X-Anemoi-Cache: hit|stale|miss|bypass`.
+- **`Cache-Control: no-cache`** skips the lookup and refills. KV reads can lag a write by up to a minute, so the console sends it for the one read that must see a write it just caused: the storm, right after running a cycle on it.
+- **Calibration audit off the request path.** It moved to `POST /v1/internal/calibration-audit`, called once per synoptic cycle after the cron's runs (entry 46). `audit_storm(lead_hours=...)` now skips downloading a stored cycle whose leads are all not yet due or already audited. `/v1/internal/*` returns 404 on the Worker's public route, checked on the percent-decoded path.
+- **NHC refresh single-flight and parallel.** One request fetches; concurrent ones serve the storms already known rather than each fetching again (only a process's very first fetch makes callers wait). Per-storm bulletins are fetched concurrently.
+- **`RealState` built at startup** on a background thread (FastAPI lifespan), not inside the first request.
+
+**Behaviour change worth knowing:** calibration samples now land once per synoptic cycle, not up to every 30 minutes while someone had the console open.
+
+**Found on the way:** `test_real_state_merges_a_live_storm` hardcoded a 2026-09-22 fix; once that fell outside the 14-day active window (2026-10-06) the test failed on `main` and every PR. It's now dated relative to now.
+
+**Enforced by** `tests/test_api_real_state.py` (listing storms never runs the audit; concurrent requests share one NHC fetch; a stale refresh in flight doesn't block other readers; the internal route is absent from the public schema), `tests/test_calibration_audit.py` (no download for a cycle with no due lead, or with every lead audited), `tests/test_live_atcf.py` (bulletins fetched concurrently, index order kept). The Worker cache has no automated test (`docker/api` has no test runner); it was exercised against a fake KV and container for hit, miss, stale refresh, bypass, uncached 404 and snapshot.
+
+### 45. Return visits drew a blank page until the API answered (#207) — *enhancement*
+
+Even with entry 44, a cache miss still meant waiting on a cold container, behind the full-page waiter, with nothing on screen. Each console page now keeps its last API answer in `localStorage` (`console/src/lib/lastKnown.ts`, keys versioned `anemoi:last:v1:`), draws it at once on the next visit and refreshes behind it; the homepage shows **Updating…** until the fresh answer lands, and reuses the schedule only for the same UTC day. Per-browser convenience only: it never decides what's true, and unavailable or unparseable storage reads as nothing remembered. The storm page also fetches the storm and the cycle it is showing at the same time when that label is already known, instead of one after the other.
+
+**Enforced by** `console/e2e/instant-load.spec.ts` (with the API request held open, a return visit still renders the homepage and the storm; a first visit loads normally). Both return-visit tests fail without the change.
+
+### 46. The cron became a durable Workflow (#208) — *reliability*
+
+`runDueCycles` (#178) ran every active storm's cycle one after another inside a single `scheduled()` invocation, with no retries: a storm whose cycle failed or timed out waited six hours for the next synoptic time, and a busy day risked outrunning the cron's own time limit before the last storms ran. Entry 44 added two more steps to that same invocation.
+
+**Now** the cron (`30 1,7,13,19 * * *`, t+1:30) starts one instance of the `anemoi-cycle` Cloudflare Workflow (`docker/api/src/cycleWorkflow.ts`) per cycle label, with instance id `cycle-<label>` -- so an at-least-once duplicate cron firing finds the instance already exists rather than starting a second run. Steps: **find due storms** → **run cycle {storm}**, one durable step each (retried twice on a 5xx or unreachable container, 2 min exponential backoff, 20 min timeout) → **refresh read cache** → **calibration audit**. One storm's failure never stops the rest.
+
+**Two decisions worth stating.** A 4xx is recorded as `refused`, not thrown as `NonRetryableError`: that error fails the whole instance, not just one storm's step. And a retry first checks the storm's own cycle list, so an attempt that ran but lost its response isn't run twice.
+
+**Review finding fixed before merge (Copilot):** the Workflows runtime re-runs `run` from the top on every resume, replaying finished steps from stored results, so log lines outside step bodies repeated once per later step. Every log line now comes from inside its step; the instance output carries each storm's final outcome.
+
+**Where to look:** Cloudflare dashboard → **Workers & Pages → Workflows → anemoi-cycle** (its own sidebar entry, not a tab on the Worker), or `wrangler workflows instances list anemoi-cycle`. Empty until the first cron after a deploy.
+
+**Enforced by** `pnpm check` and a `wrangler deploy --dry-run` bundle; `CycleWorkflow.run` was exercised with the `cloudflare:*` modules stubbed (recovery on retry, refusal without retry, a permanently failing storm not stopping the next one or the audit, `already run` on retry, replay emitting no duplicate logs). Not runnable under real Workflows locally.
+
 ---
 
 ## Implementation → rebrand
