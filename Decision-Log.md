@@ -863,6 +863,16 @@ Phase 1 of docs/multi_basin.md after its first training run (decision 57), track
 
 ---
 
+### 65. Diffusion and fusion are conditioned on the champions inference serves, not on whatever this run trained (#240) — *training, serving*
+
+**Found** on the same runs as decision 63. Latents came from *this run's* Group 1 versions. In the full run, transformer v7 failed its gate but still conditioned diffusion/fusion v11, so they were desynced from the served v5 for three hours (live cycles refuse a derived model whose `latent_signature` doesn't match the champions). In the transformer-only run, latents failed outright, leaving diffusion/fusion stale until a separate `--derived-from-champions` re-sync.
+
+**Decided:** `_run_latents` uses each Group 1 model's champion after this run's promotions: this run's version only if it was promoted, otherwise the champion loaded from the registry, as `seed_from_champions` does. A derived-only re-sync also skips copying the ERA5 cache, since latents read GDAS alone.
+
+**Enforced by** `tests/test_real_orchestrator.py` (a subset run's latents use the other models' champions; a trained but unpromoted model is replaced by its champion; the recorded `group1_versions` are the champions).
+
+---
+
 ## Implementation → rebrand
 
 ### 14. Two product names for one platform — *naming*
