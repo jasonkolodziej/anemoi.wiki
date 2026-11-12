@@ -800,7 +800,19 @@ The API job in `deploy.yml` runs it, since the cycle's product maths is what the
 
 **Enforced by** `tests/test_real_gridded.py` (each variable read once, levels in the right fields), `tests/test_gridded_cache.py` (shards disjoint, covering, balanced; one write per file).
 
-### 60. MLflow is optional: a down server stalled GPU training, and nothing it records lives only there (#233) — *tracking, training*
+### 60. A live system view, read from the models, behind sign-in with the other Develop pages — *console, api, security*
+
+**Decided:** the console's **Develop → Architecture** page draws the system from the registry and the models themselves; the Mermaid diagram on Home stays as the plain overview. Architecture, Registry, Monitoring and Retraining are signed-in only, grouped under a **Develop** menu.
+
+- **What a model is made of.** `GET /v1/registry/{model}/architecture` builds the served version from its `arch_params` tag (#79) -- the same rebuild serving does -- runs one input of the shape training feeds it (a `SEQUENCE_LENGTH` fix history, the 41×41 storm-centred crop, that crop as an 11×11 lattice for the GNN), and records each module's type, output shape and parameters (`models.architecture`, cached per version). A version from before `arch_params` is described from the builder's defaults and says so.
+- **The page.** A left-to-right graph of the pipeline: each model node is the pinned version, its stage, parameters, 48 h track error and basins (a version without `trained_basins` counts as Atlantic-only, as the registry does, decision 56); edges carry the real tensor shapes. Beams show data flow; selecting a model mutes every edge off its path, from the sources it really reads (GOES and in-situ observations feed no model yet, and are drawn so). The layer view draws each module as a block sized by its output shape, containers opened into their members, identical runs merged as ×N; on large screens it's a popover over the graph sized to its contents, with a scrolling module list under a pinned header.
+- **Access.** Each Develop page has a `-guard.ts` (`$lib/server/require-sign-in`) that sends a signed-out visitor to sign in and back. anemoi-api-real's Worker refuses the reads only those pages make without a user or API key (`requiresSignedInUser`); the reads the public storm page makes stay open. The architecture endpoint also builds models on the container, another reason not to leave it open.
+
+**Enforced by** `tests/test_model_architecture.py` (every model described; a version's `arch_params` used; the GNN fed its real lattice), `docker/api/test/routing.test.ts` (which reads need a user, decoded paths included), `console/e2e/develop-pages.spec.ts` (redirects, the Develop menu, the system and layer views, muted beams; the registry and monitoring tests moved here, as those pages now need sign-in).
+
+---
+
+### 61. MLflow is optional: a down server stalled GPU training, and nothing it records lives only there (#233, #235) — *tracking, training*
 
 **Found** on the first multi-basin GPU run (2026-11-12): MLflow answered 502, and after the LSTM's Stage A the run sat at 0% GPU and 1% CPU for 20+ minutes. Tracking never fails a run, but MLflow's client retries each call 7 times with a doubling backoff and a 120 s timeout, about four minutes per call, and each stage makes several calls. Across 13 stages that is hours of an idle GPU against Cloud Run's 12-hour GPU task limit.
 
@@ -812,15 +824,18 @@ The API job in `deploy.yml` runs it, since the cycle's product maths is what the
 
 ---
 
-### 60. A live system view, read from the models, behind sign-in with the other Develop pages — *console, api, security*
+### 62. Training reads its caches from memory, each sample decoded once: the first GPU run went from stalled to 3 h (#234, #236) — *training, performance*
 
-**Decided:** the console's **Develop → Architecture** page draws the system from the registry and the models themselves; the Mermaid diagram on Home stays as the plain overview. Architecture, Registry, Monitoring and Retraining are signed-in only, grouped under a **Develop** menu.
+**Found** on the first multi-basin GPU run (`anemoi-train-gpu`, one L4, us-east4). With MLflow out of the way (decision 61), the gridded models still left the GPU idle, for two reasons in turn:
 
-- **What a model is made of.** `GET /v1/registry/{model}/architecture` builds the served version from its `arch_params` tag (#79) -- the same rebuild serving does -- runs one input of the shape training feeds it (a `SEQUENCE_LENGTH` fix history, the 41×41 storm-centred crop, that crop as an 11×11 lattice for the GNN), and records each module's type, output shape and parameters (`models.architecture`, cached per version). A version from before `arch_params` is described from the builder's defaults and says so.
-- **The page.** A left-to-right graph of the pipeline: each model node is the pinned version, its stage, parameters, 48 h track error and basins (a version without `trained_basins` counts as Atlantic-only, as the registry does, decision 56); edges carry the real tensor shapes. Beams show data flow; selecting a model mutes every edge off its path, from the sources it really reads (GOES and in-situ observations feed no model yet, and are drawn so). The layer view draws each module as a block sized by its output shape, containers opened into their members, identical runs merged as ×N; on large screens it's a popover over the graph sized to its contents, with a scrolling module list under a pinned header.
-- **Access.** Each Develop page has a `-guard.ts` (`$lib/server/require-sign-in`) that sends a signed-out visitor to sign in and back. anemoi-api-real's Worker refuses the reads only those pages make without a user or API key (`requiresSignedInUser`); the reads the public storm page makes stay open. The architecture endpoint also builds models on the container, another reason not to leave it open.
+- **The bucket mount.** Training streams each window's fields every epoch (`training.streaming.WindowDataset`), and `/cache` is gcsfuse, which keeps no file contents between opens: every sample was a cross-region round trip. The CNN sat at 0% GPU, 3% CPU. **Fix (#234):** the entrypoint copies the caches to `/tmp` (memory-backed) once with 64 parallel copies (`anemoi cache-localize`): 38,911 ERA5 files, 2.55 GB, in ~175 s; GDAS f006 in 17 s. On any failure, including a directory that can't be listed (#235), it trains from `/cache`.
+- **Decoding.** From memory, the CNN still ran at ~9% GPU with the CPU saturated: each window decoded its `.npz` every epoch, ~97k decodes per Stage A epoch with `n_augment=3`. **Fix (#236):** with `ANEMOI_FIELDS_MEMO=1` (set by the training entrypoint, off elsewhere) `load_cached_fields` keeps each decoded sample, keyed by path, mtime and size, with read-only arrays. The main process decodes every training file in its statistics pass before the DataLoader forks, so the workers share them copy-on-write (~5 GB, memory steady at ~28% of 32 GiB). With 7 workers (`NUM_WORKERS=7`) the local profile went from 4,776 to 28,278 windows/s.
 
-**Enforced by** `tests/test_model_architecture.py` (every model described; a version's `arch_params` used; the GNN fed its real lattice), `docker/api/test/routing.test.ts` (which reads need a user, decoded paths included), `console/e2e/develop-pages.spec.ts` (redirects, the Develop menu, the system and layer views, muted beams; the registry and monitoring tests moved here, as those pages now need sign-in).
+**Result** (2026-11-12, `anemoi-train-gpu-gk6cw`, image `c68519a`): all 8 tasks in 3 h 08 min: LSTM 6.6 min, CNN 27 min, transformer 91 min, GNN 32 min, PINN ~23 min, latents + diffusion + fusion ~4 min. GPU ~20–27% on the CNN (a small model at batch 32 is bound by per-step overhead), ~50% on the transformer, ~58% on the GNN.
+
+**Also:** the GPU job runs in us-east4, the region the Cloud Run L4 quota was granted in (us-central1 was denied), reading the us-central1 bucket. A GPU task timeout over 1 h needs the beta launch stage (`gcloud beta run jobs`).
+
+**Enforced by** `tests/test_cache_localize.py` (copies every file; reruns fill gaps; an unlistable directory fails the copy), `tests/test_gridded_cache.py` (memo off decodes each read; on decodes once with read-only arrays; a rewritten file is decoded again); the full suite also passes with the memo on.
 
 ---
 
