@@ -800,6 +800,16 @@ The API job in `deploy.yml` runs it, since the cycle's product maths is what the
 
 **Enforced by** `tests/test_real_gridded.py` (each variable read once, levels in the right fields), `tests/test_gridded_cache.py` (shards disjoint, covering, balanced; one write per file).
 
+### 60. MLflow is optional: a down server stalled GPU training, and nothing it records lives only there (#233) — *tracking, training*
+
+**Found** on the first multi-basin GPU run (2026-11-12): MLflow answered 502, and after the LSTM's Stage A the run sat at 0% GPU and 1% CPU for 20+ minutes. Tracking never fails a run, but MLflow's client retries each call 7 times with a doubling backoff and a 120 s timeout, about four minutes per call, and each stage makes several calls. Across 13 stages that is hours of an idle GPU against Cloud Run's 12-hour GPU task limit.
+
+- **Fail fast.** `mlflow_client_from_env()` defaults `MLFLOW_HTTP_REQUEST_MAX_RETRIES=2` and `MLFLOW_HTTP_REQUEST_TIMEOUT=20` (an explicit env value wins) and probes the server with one read-only call. Unreachable at startup means no client, so the run never calls it again.
+- **Durable copy.** `log_curriculum_stages()` writes every stage's tags, metrics and params, plus the MLflow run id when there is one, to `runs/<model>/<timestamp>.json` through the registry's checkpoint store, MLflow or not. The registry itself was already mirrored to R2 on every write.
+- **For that run.** The GPU job (`anemoi-train-gpu`, us-east4) had its `MLFLOW_TRACKING_URI` secret removed and was restarted; it predates this change.
+
+**Enforced by** `tests/test_mlflow_client.py` (an unreachable server returns None in under 30 s; explicit retry settings win), `tests/test_experiment_tracking.py` (records written with no MLflow; a failing store never fails training).
+
 ---
 
 ### 60. A live system view, read from the models, behind sign-in with the other Develop pages — *console, api, security*
